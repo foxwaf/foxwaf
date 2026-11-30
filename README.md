@@ -453,8 +453,6 @@ password_salt: ""
 | `foxwaf-image.tar.gz.md5` | 镜像 MD5 校验 |
 | `waf` | WAF 主程序（Linux 二进制） |
 | `waf.md5` | 主程序 MD5 校验 |
-| `source.enc` | 加密资源文件（规则、静态资源） |
-| `source.enc.md5` | 资源文件 MD5 校验 |
 | `docker-compose.yaml` | Docker Compose 配置模板 |
 | `install.sh` | 一键安装脚本 |
 | `foxwaf` | 管理命令行工具 |

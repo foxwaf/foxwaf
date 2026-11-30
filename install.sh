@@ -169,8 +169,8 @@ parse_args() {
             --docker)    MODE="docker"; shift ;;
             --mirror)    MIRROR="${2:-}"; shift 2
                 case "$MIRROR" in
-                    github) ;;
-                    *) die "无效的 --mirror: $MIRROR（仅支持: github）" ;;
+                    github|gitcode) ;;
+                    *) die "无效的 --mirror: $MIRROR（仅支持: github, gitcode）" ;;
                 esac
                 ;;
             --version)   VERSION="${2:-}"; shift 2 ;;
@@ -377,6 +377,18 @@ sorted_mirrors() {
         [[ -n "${seen[$p]:-}" ]] && continue
         merged+=("$m")
     done
+
+    # --mirror 显式点名时只保留该平台：用户指定了源，就不能再按 RTT 换到别处，
+    # 否则这个参数只是"看着能用"，实际下载仍走自动选路。
+    if [[ -n "$MIRROR" ]]; then
+        local -a pinned=()
+        for m in "${merged[@]}"; do
+            p=$(echo "$m" | cut -d'|' -f1 | tr '[:upper:]' '[:lower:]')
+            [[ "$p" == "$MIRROR" ]] && pinned+=("$m")
+        done
+        (( ${#pinned[@]} == 0 )) && die "镜像源里没有 ${MIRROR}，请去掉 --mirror 让安装自动选路"
+        merged=("${pinned[@]}")
+    fi
 
     local entry priority repo rtt sortkey
     for entry in "${merged[@]}"; do
