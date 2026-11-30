@@ -161,7 +161,8 @@ is_docker() { [[ -f "${INSTALL_DIR}/docker-compose.yml" || -f "${INSTALL_DIR}/do
 # 导致 update 把容器降级到更老版本。
 #
 # 现在所有"当前版本"取值都走 _live_version()。完整更新以正在运行的镜像 tag 为准；
-# source.enc 热更新不会改变镜像版本，因此不再读取容器可写层里的 history/current。
+# source.enc 已内嵌进 waf（FOXP 第 3 件 payload），规则更新随整镜像替换生效，
+# 因此不再读取容器可写层里的 history/current。
 # ════════════════════════════════════════════════════════════════════════════
 
 # _live_version 返回 binary 真实运行版本。容器未运行时回退到本地文件并附标记。
@@ -259,7 +260,6 @@ services:
     network_mode: host
     volumes:
       - ./conf.yaml:/app/conf.yaml
-      - ./source.enc:/app/source.enc
       - ./data:/app/data
     # AI 助手（codex）的沙箱依赖 bubblewrap 创建 user/pid namespace。docker 默认丢弃
     # CAP_SYS_ADMIN 且 seccomp 拦 unshare，bwrap 会直接报
@@ -277,21 +277,6 @@ services:
 DEOF
 }
 
-_extract_source_from_image() {
-    local image="$1" dest="$2" cid tmp
-    tmp="${dest}.new"
-    rm -f "$tmp"
-    cid=$(docker create "$image" 2>/dev/null) || return 1
-    if ! docker cp "${cid}:/app/source.enc" "$tmp" 2>/dev/null || [[ ! -s "$tmp" ]]; then
-        docker rm "$cid" &>/dev/null || true
-        rm -f "$tmp"
-        return 1
-    fi
-    docker rm "$cid" &>/dev/null || true
-    chmod 0644 "$tmp"
-    mv "$tmp" "$dest"
-}
-
 _save_update_rollback() {
     local current_version="$1" ts dir image_id tag cli
     ts=$(date +%Y%m%d%H%M%S)
@@ -303,10 +288,6 @@ _save_update_rollback() {
     docker tag "$image_id" "$tag" || return 1
     printf '%s\n' "$tag" > "${dir}/image-tag"
     printf '%s\n' "$current_version" > "${dir}/version"
-    [[ -f "${INSTALL_DIR}/source.enc" ]] \
-        && cp -p "${INSTALL_DIR}/source.enc" "${dir}/source.enc" \
-        || docker cp "${CONTAINER}:/app/source.enc" "${dir}/source.enc" 2>/dev/null \
-        || return 1
     [[ -f "${INSTALL_DIR}/docker-compose.yml" ]] && cp -p "${INSTALL_DIR}/docker-compose.yml" "${dir}/docker-compose.yml"
     [[ -f "${INSTALL_DIR}/docker-compose.yaml" ]] && cp -p "${INSTALL_DIR}/docker-compose.yaml" "${dir}/docker-compose.yaml"
     [[ -f "${INSTALL_DIR}/.version" ]] && cp -p "${INSTALL_DIR}/.version" "${dir}/.version"
@@ -321,11 +302,10 @@ _save_update_rollback() {
 
 _restore_update_rollback() {
     local dir="$1" image version compose_f
-    [[ -d "$dir" && -s "${dir}/image-tag" && -s "${dir}/source.enc" ]] || return 1
+    [[ -d "$dir" && -s "${dir}/image-tag" ]] || return 1
     image=$(tr -d '\r\n' < "${dir}/image-tag")
     version=$(tr -d '\r\n' < "${dir}/version")
     docker image inspect "$image" &>/dev/null || return 1
-    cp -p "${dir}/source.enc" "${INSTALL_DIR}/source.enc" || return 1
     compose_f=$(_compose_file)
     [[ -z "$compose_f" ]] && compose_f="${INSTALL_DIR}/docker-compose.yml"
     _write_docker_compose "$compose_f" "$image"
@@ -1328,11 +1308,6 @@ do_update() {
                 rm -rf "$tmp"
                 return 1
             fi
-            if ! _extract_source_from_image "foxwaf:${nv}" "${INSTALL_DIR}/source.enc"; then
-                log_err "从新镜像提取 source.enc 失败，已中止"
-                rm -rf "$tmp"
-                return 1
-            fi
             local compose_f
             compose_f=$(_compose_file)
             [[ -z "$compose_f" ]] && compose_f="${INSTALL_DIR}/docker-compose.yml"
@@ -1403,7 +1378,7 @@ do_rollback() {
     done < <(find "$root" -mindepth 1 -maxdepth 1 -type d | sort -r)
     [[ -n "$dir" ]] || { log_err "未找到回滚点: ${target}"; return 1; }
     version=$(tr -d '\r\n' < "${dir}/version" 2>/dev/null)
-    log_warn "将恢复完整镜像、source.enc 与 foxwaf 脚本到 ${version}"
+    log_warn "将恢复完整镜像与 foxwaf 脚本到 ${version}"
     confirm "确认回滚？" || { log_dim "已取消"; return 0; }
     if _restore_update_rollback "$dir"; then
         log_ok "已回滚到 ${version}"
