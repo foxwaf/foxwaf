@@ -8,6 +8,7 @@ set -o pipefail
 INSTALL_DIR="/data/foxwaf"
 CONTAINER="foxwaf"
 FOXWAF_SERVER="${FOXWAF_SERVER:-server.foxwaf.cn}"
+MIRROR=""  # foxwaf update --mirror <github|gitcode>，空 = 按优先级+RTT 自动选路
 
 # ── 色彩系统 ─────────────────────────────────────────────────────
 R=$'\033[38;5;203m'  G=$'\033[38;5;114m'  Y=$'\033[38;5;221m'  C=$'\033[38;5;75m'
@@ -370,8 +371,18 @@ _install_cli_update() {
     }
     if ! cp -f "$src" "$tmp_cli" 2>/dev/null \
         || ! chmod 0755 "$tmp_cli" 2>/dev/null \
-        || ! sed -i "s|^INSTALL_DIR=.*|INSTALL_DIR=\"${INSTALL_DIR}\"|" "$tmp_cli" 2>/dev/null \
-        || ! mv -f "$tmp_cli" "$dst" 2>/dev/null; then
+        || ! sed -i "s|^INSTALL_DIR=.*|INSTALL_DIR=\"${INSTALL_DIR}\"|" "$tmp_cli" 2>/dev/null; then
+        rm -f "$tmp_cli"
+        log_warn "管理工具同步失败: ${dst}"
+        return 0
+    fi
+    # 幂等：内容与现有脚本一致就不写盘，避免每次更新都白覆盖一次。
+    if cmp -s "$tmp_cli" "$dst" 2>/dev/null; then
+        rm -f "$tmp_cli"
+        log_dim "管理工具已是最新: ${dst}"
+        return 0
+    fi
+    if ! mv -f "$tmp_cli" "$dst" 2>/dev/null; then
         rm -f "$tmp_cli"
         log_warn "管理工具同步失败: ${dst}"
         return 0
@@ -1098,6 +1109,17 @@ _build_mirror_url() {
     esac
 }
 
+# 指定镜像源（--mirror）在合并后的镜像表里是否存在（远端下发优先，其次内置兜底）
+_mirror_available() {
+    local want="$1" m p
+    local -a all=("${MIRRORS_REMOTE[@]}" "${MIRRORS_BUILTIN[@]}")
+    for m in "${all[@]}"; do
+        p=$(echo "$m" | cut -d'|' -f1 | tr '[:upper:]' '[:lower:]')
+        [[ "$p" == "$want" ]] && return 0
+    done
+    return 1
+}
+
 _sorted_mirrors() {
     local m p
     local -A seen=()
@@ -1112,6 +1134,16 @@ _sorted_mirrors() {
         [[ -n "${seen[$p]:-}" ]] && continue
         merged+=("$m")
     done
+    # --mirror 显式点名时只保留该平台：用户指定了源，就不能再按 RTT 换到别处。
+    if [[ -n "$MIRROR" ]]; then
+        local -a pinned=()
+        for m in "${merged[@]}"; do
+            p=$(echo "$m" | cut -d'|' -f1 | tr '[:upper:]' '[:lower:]')
+            [[ "$p" == "$MIRROR" ]] && pinned+=("$m")
+        done
+        (( ${#pinned[@]} == 0 )) && return 1
+        merged=("${pinned[@]}")
+    fi
     local entry priority repo rtt sortkey
     for entry in "${merged[@]}"; do
         priority=$(echo "$entry" | cut -d'|' -f4)
@@ -1193,15 +1225,39 @@ _md5ok() {
     [[ "$e" == "$a" ]]
 }
 
-do_update() {
-    # 解析可选 --allow-downgrade（B 项要求）
-    local allow_downgrade=0
-    local arg
-    for arg in "$@"; do
-        case "$arg" in
-            --allow-downgrade|-D) allow_downgrade=1 ;;
+# 解析 foxwaf update 的可选参数：--allow-downgrade（降级确认）、--mirror <平台>（固定镜像源）。
+# 结果写入全局 ALLOW_DOWNGRADE / MIRROR；参数不合法返回 1。
+_parse_update_args() {
+    ALLOW_DOWNGRADE=0
+    MIRROR=""
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --allow-downgrade|-D) ALLOW_DOWNGRADE=1; shift ;;
+            --mirror)
+                [[ -n "${2:-}" ]] || { log_err "缺少 --mirror 参数值（仅支持: github, gitcode）"; return 1; }
+                MIRROR="$2"; shift 2 ;;
+            --mirror=*)
+                MIRROR="${1#--mirror=}"; shift
+                [[ -n "$MIRROR" ]] || { log_err "缺少 --mirror 参数值（仅支持: github, gitcode）"; return 1; }
+                ;;
+            *)
+                log_err "未知参数: $1"
+                log_dim "用法: foxwaf update [--allow-downgrade] [--mirror github|gitcode]"
+                return 1 ;;
         esac
     done
+    if [[ -n "$MIRROR" ]]; then
+        case "$MIRROR" in
+            github|gitcode) ;;
+            *) log_err "无效的 --mirror: ${MIRROR}（仅支持: github, gitcode）"; return 1 ;;
+        esac
+    fi
+    return 0
+}
+
+do_update() {
+    # 解析可选参数（--allow-downgrade / --mirror）
+    _parse_update_args "$@" || return 1
 
     log_step "检查更新"
 
@@ -1224,13 +1280,21 @@ do_update() {
     local _uc="https://${FOXWAF_SERVER}/api/update/check"
     resp=$(curl -fsSL --connect-timeout 10 --max-time 20 -X POST "$_uc" \
         -H "Content-Type: application/json" \
-        -d "{\"currentVersion\":\"${cv}\"}" 2>/dev/null) || true
+        -d "{\"currentVersion\":\"${cv}\",\"purpose\":\"update\"}" 2>/dev/null) || true
     [[ -z "$resp" ]] && { log_err "无法连接更新服务器"; return 1; }
 
     # 解析服务端下发的 mirrors（与 waf.go 同语义：合并内置 GitHub/GitCode 兜底，按 priority+RTT 排序）
     _parse_mirrors "$resp"
     if [[ ${#MIRRORS_REMOTE[@]} -gt 0 ]]; then
         log_dim "服务端下发 ${#MIRRORS_REMOTE[@]} 个镜像源"
+    fi
+    if [[ -n "$MIRROR" ]]; then
+        if _mirror_available "$MIRROR"; then
+            log_dim "使用指定镜像源: ${MIRROR}"
+        else
+            log_err "镜像源里没有 ${MIRROR}，请去掉 --mirror 让更新自动选路"
+            return 1
+        fi
     fi
 
     local hu
@@ -1240,9 +1304,10 @@ do_update() {
         return 0
     fi
 
-    local nv ft
+    local nv ft foxwaf_md5
     nv=$(echo "$resp" | grep -oP '"version"\s*:\s*"[^"]*"' | head -1 | grep -oP '"[^"]*"$' | tr -d '"')
     ft=$(echo "$resp" | grep -oP '"features"\s*:\s*"[^"]*"' | head -1 | grep -oP '"[^"]*"$' | tr -d '"')
+    foxwaf_md5=$(echo "$resp" | grep -oP '"foxwaf_md5"\s*:\s*"[^"]*"' | head -1 | grep -oP '"[^"]*"$' | tr -d '"')
 
     # ── 降级护栏（B 项）──
     local cmp; cmp=$(_compare_version "$nv" "$cv")
@@ -1251,7 +1316,7 @@ do_update() {
         return 0
     fi
     if [[ "$cmp" == "-1" ]]; then
-        if (( allow_downgrade == 1 )); then
+        if (( ALLOW_DOWNGRADE == 1 )); then
             log_warn "降级模式：${cv} → ${nv}（--allow-downgrade 已确认）"
         else
             log_err "拒绝降级：当前 ${cv} 高于远端目标 ${nv}"
@@ -1286,7 +1351,26 @@ do_update() {
     log_step "下载 Docker 镜像"
     if _dl "foxwaf-image.tar.gz" "${tmp}/img.tar.gz" "$nv" "Docker 镜像"; then
         _dl "foxwaf-image.tar.gz.md5" "${tmp}/img.md5" "$nv" "镜像校验" 2>/dev/null || true
-        _dl "foxwaf" "${tmp}/foxwaf.new" "$nv" "管理工具" 2>/dev/null || true
+        # 新版 foxwaf 管理脚本下载后先校验期望 MD5 再安装：校验失败只跳过脚本更新，
+        # 不影响镜像更新本身；老服务端不下发 foxwaf_md5 时维持原有行为。
+        local cli_ready=0
+        if _dl "foxwaf" "${tmp}/foxwaf.new" "$nv" "管理工具" 2>/dev/null; then
+            if [[ -z "$foxwaf_md5" ]]; then
+                cli_ready=1
+            elif [[ -s "${tmp}/foxwaf.new" ]]; then
+                local got_md5
+                got_md5=$(md5sum "${tmp}/foxwaf.new" 2>/dev/null | awk '{print $1}')
+                if [[ "$got_md5" == "$foxwaf_md5" ]]; then
+                    cli_ready=1
+                else
+                    log_warn "管理工具校验失败，已跳过脚本更新"
+                fi
+            else
+                log_warn "管理工具校验失败，已跳过脚本更新"
+            fi
+        else
+            log_dim "管理工具下载失败，保留当前版本"
+        fi
         if _md5ok "${tmp}/img.tar.gz" "${tmp}/img.md5"; then
             rollback_dir=$(_save_update_rollback "$cv")
             if [[ -z "$rollback_dir" ]]; then
@@ -1340,7 +1424,7 @@ do_update() {
                 rm -rf "$tmp"
                 return 1
             fi
-            _install_cli_update "${tmp}/foxwaf.new"
+            (( cli_ready == 1 )) && _install_cli_update "${tmp}/foxwaf.new"
             _gap
             if [[ "$cmp" == "-1" ]]; then
                 log_ok "降级完成  ${DM}${cv} → ${R}${B}${nv}${N}"
@@ -1440,7 +1524,7 @@ show_help() {
     _gap
     printf "  ${C}${B}维护${N}\n"
     _gap
-    printf "    ${W}update${N}      ${DM}检查并安装更新 ${DM}[--allow-downgrade]${N}\n"
+    printf "    ${W}update${N}      ${DM}检查并安装更新 ${DM}[--allow-downgrade] [--mirror github|gitcode]${N}\n"
     printf "    ${W}rollback${N}    ${DM}回滚完整镜像、资源和管理脚本 ${DM}[版本|latest|--list]${N}\n"
     printf "    ${W}export${N}      ${DM}Docker：容器快照（docker commit+save）；裸机：目录文件${N}\n"
     printf "    ${W}import${N}      ${DM}恢复备份 ${DM}[foxwaf import <file>]${N}\n"

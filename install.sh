@@ -167,7 +167,17 @@ parse_args() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --docker)    MODE="docker"; shift ;;
-            --mirror)    MIRROR="${2:-}"; shift 2
+            --mirror)
+                [[ -n "${2:-}" ]] || die "缺少 --mirror 参数值（仅支持: github, gitcode）"
+                MIRROR="$2"; shift 2
+                case "$MIRROR" in
+                    github|gitcode) ;;
+                    *) die "无效的 --mirror: $MIRROR（仅支持: github, gitcode）" ;;
+                esac
+                ;;
+            --mirror=*)
+                MIRROR="${1#--mirror=}"; shift
+                [[ -n "$MIRROR" ]] || die "缺少 --mirror 参数值（仅支持: github, gitcode）"
                 case "$MIRROR" in
                     github|gitcode) ;;
                     *) die "无效的 --mirror: $MIRROR（仅支持: github, gitcode）" ;;
@@ -193,6 +203,7 @@ show_help() {
   ${BOLD}选项${RESET}
     --version VER    指定版本号 ${DIM}(默认: 最新)${RESET}
     --dir PATH       安装目录 ${DIM}(默认: /data/foxwaf)${RESET}
+    --mirror SRC     指定镜像源 ${DIM}(github|gitcode，默认按优先级+RTT 自动选路)${RESET}
     --no-start       安装后不自动启动
     --uninstall      卸载 FoxWAF
     -h, --help       显示帮助
@@ -203,6 +214,9 @@ show_help() {
 
     ${DIM}# 安装指定版本到自定义目录${RESET}
     bash install.sh --version 1.0.0 --dir /opt/foxwaf
+
+    ${DIM}# 指定 GitCode 镜像源安装${RESET}
+    bash install.sh --mirror gitcode
 
   ${DIM}环境变量（可选）${RESET}
     FOXWAF_SERVER       维护服务端主机名 ${DIM}(默认 server.foxwaf.cn)${RESET}
@@ -266,7 +280,7 @@ fetch_version() {
     for attempt in 1 2 3; do
         resp=$(curl -s --connect-timeout 10 -X POST "$SERVER_API" \
             -H "Content-Type: application/json" \
-            -d "{\"currentVersion\":\"${cv}\"}" 2>/dev/null) || true
+            -d "{\"currentVersion\":\"${cv}\",\"purpose\":\"install\"}" 2>/dev/null) || true
         [[ -n "$resp" ]] && break
         sleep $((attempt * 2))
     done
@@ -386,7 +400,7 @@ sorted_mirrors() {
             p=$(echo "$m" | cut -d'|' -f1 | tr '[:upper:]' '[:lower:]')
             [[ "$p" == "$MIRROR" ]] && pinned+=("$m")
         done
-        (( ${#pinned[@]} == 0 )) && die "镜像源里没有 ${MIRROR}，请去掉 --mirror 让安装自动选路"
+        (( ${#pinned[@]} == 0 )) && return 1
         merged=("${pinned[@]}")
     fi
 
@@ -403,9 +417,10 @@ sorted_mirrors() {
 # 按合并去重排序后的镜像依次下载，全失败回退 fallback_url
 mirror_download() {
     local file="$1" dest="$2" ver="$3" fallback_url="${4:-}" label="${5:-$file}"
-    local entry m platform name repo url
+    local entry m platform name repo url got_any=false
     while IFS= read -r entry; do
         [[ -z "$entry" ]] && continue
+        got_any=true
         m="${entry#*|}"
         platform=$(echo "$m" | cut -d'|' -f1)
         name=$(echo "$m"     | cut -d'|' -f2)
@@ -416,6 +431,12 @@ mirror_download() {
             return 0
         fi
     done < <(sorted_mirrors)
+
+    # --mirror 指定的平台在镜像表里不存在：在主 shell 里报错退出（sorted_mirrors 跑在
+    # 进程替换子 shell 中，在那里 die 不会中止脚本）。
+    if [[ -n "$MIRROR" && "$got_any" != "true" ]]; then
+        die "镜像源里没有 ${MIRROR}，请去掉 --mirror 让安装自动选路"
+    fi
 
     if [[ -n "$fallback_url" ]]; then
         if download_with_progress "$fallback_url" "$dest" "${label}（服务端）"; then
@@ -606,9 +627,23 @@ install_foxwaf_bin() {
     tmp=$(mktemp)
 
     if download_file "foxwaf" "$tmp" "$VERSION" "foxwaf 脚本" 2>/dev/null; then
-        if head -1 "$tmp" | grep -q '^#!/bin/bash'; then
-            cp "$tmp" "$FOXWAF_BIN"; ok=true
+        local md5_tmp expected actual
+        md5_tmp="${tmp}.md5"
+        if download_file "foxwaf.md5" "$md5_tmp" "$VERSION" "foxwaf 校验" 2>/dev/null \
+            && [[ -s "$md5_tmp" ]]; then
+            expected=$(awk '{print $1}' "$md5_tmp" | tr '[:upper:]' '[:lower:]')
+            actual=$(md5sum "$tmp" | awk '{print $1}')
+            if [[ -n "$expected" && "$expected" == "$actual" ]]; then
+                if head -1 "$tmp" | grep -q '^#!/bin/bash'; then
+                    cp "$tmp" "$FOXWAF_BIN"; ok=true
+                fi
+            else
+                log_warn "foxwaf 脚本 MD5 校验失败，改用兜底下载"
+            fi
+        else
+            log_warn "foxwaf.md5 不可用，改用兜底下载"
         fi
+        rm -f "$md5_tmp"
     fi
 
     if [[ "$ok" != "true" ]]; then
