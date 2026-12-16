@@ -105,11 +105,7 @@ FoxWAF 是一款**纯 Go 开发**的 Web 应用防火墙，以**单文件、零�
 
 ## 📸 功能截图
 
-### 登录
-
-安全入口 + 滑块验证登录，防止暴力破解。
-
-<p align="center"><img src="./screenshot/login.jpg" width="800" alt="登录页面"/></p>
+> 控制台支持亮色 / 暗色两套主题；除特别标注外，以下均为亮色主题截图。
 
 ### 数据概览
 
@@ -117,7 +113,7 @@ FoxWAF 是一款**纯 Go 开发**的 Web 应用防火墙，以**单文件、零�
 
 <p align="center"><img src="./screenshot/dashboard.jpg" width="800" alt="数据概览"/></p>
 
-支持暗黑主题，长时间运维不伤眼。
+支持暗黑主题，长时间运维不伤眼：
 
 <p align="center"><img src="./screenshot/dashboard_dark.jpg" width="800" alt="暗黑主题"/></p>
 
@@ -131,63 +127,39 @@ FoxWAF 是一款**纯 Go 开发**的 Web 应用防火墙，以**单文件、零�
 
 <p align="center"><img src="./screenshot/site_edit.jpg" width="800" alt="站点编辑"/></p>
 
-在线管理 SSL/TLS 证书，上传后自动热加载，HTTPS 连接无感切换：
-
-<p align="center"><img src="./screenshot/site_cert.jpg" width="800" alt="证书管理"/></p>
-
 ### 攻击日志
 
 详细记录每一次攻击拦截，支持按攻击类型、IP、域名、规则等多维度筛选和搜索。
 
 <p align="center"><img src="./screenshot/attack_logs.jpg" width="800" alt="攻击日志"/></p>
 
-<p align="center"><img src="./screenshot/attack_logs2.jpg" width="800" alt="攻击日志筛选"/></p>
-
 点击任意日志可查看完整攻击详情，包括请求头、匹配规则、攻击载荷、GeoIP 等：
 
 <p align="center"><img src="./screenshot/attack_detail.jpg" width="800" alt="攻击详情"/></p>
 
-### 拦截页面
+### 规则管理
 
-命中 WAF 规则后，攻击者会看到拦截提示页面：
+可视化规则编辑器，支持多条件组合（URI / 参数 / Header / Body），contains / regex / equals 等匹配方式。规则热加载，保存即生效。
 
-<p align="center"><img src="./screenshot/waf_block_page.jpg" width="800" alt="WAF 拦截页面"/></p>
+<p align="center"><img src="./screenshot/custom_rules.jpg" width="800" alt="规则管理"/></p>
+
+<p align="center"><img src="./screenshot/custom_rule_add.jpg" width="800" alt="添加自定义规则"/></p>
 
 ### ACL 访问控制
 
 支持全局和站点级 IP 黑白名单，规则变更即时生效，无需重启。
 
-<p align="center"><img src="./screenshot/acl_list.jpg" width="800" alt="ACL 列表"/></p>
+<p align="center"><img src="./screenshot/acl_list.jpg" width="800" alt="ACL 规则"/></p>
 
-<p align="center"><img src="./screenshot/acl_add.jpg" width="800" alt="添加 ACL"/></p>
-
-<p align="center"><img src="./screenshot/acl_edit.jpg" width="800" alt="编辑 ACL"/></p>
+<p align="center"><img src="./screenshot/acl_add.jpg" width="800" alt="添加 ACL 规则"/></p>
 
 ### CC 防护
 
 基于路径 + 域名的频率限制，支持 block（直接拦截）和 challenge（JS 挑战验证）两种动作。
 
-<p align="center"><img src="./screenshot/cc_list.jpg" width="800" alt="CC 规则列表"/></p>
+<p align="center"><img src="./screenshot/cc_list.jpg" width="800" alt="CC 拦截"/></p>
 
 <p align="center"><img src="./screenshot/cc_add.jpg" width="800" alt="添加 CC 规则"/></p>
-
-<p align="center"><img src="./screenshot/cc_edit.jpg" width="800" alt="编辑 CC 规则"/></p>
-
-触发 CC 防护时，用户需通过 JS Challenge 或滑块验证：
-
-<p align="center"><img src="./screenshot/cc_challenge1.jpg" width="800" alt="CC JS Challenge"/></p>
-
-<p align="center"><img src="./screenshot/cc_challenge2.jpg" width="800" alt="CC 滑块验证"/></p>
-
-<p align="center"><img src="./screenshot/cc_block_page.jpg" width="800" alt="CC 拦截页面"/></p>
-
-### 自定义规则
-
-可视化规则编辑器，支持多条件组合（URI / 参数 / Header / Body），contains / regex / equals 等匹配方式。规则热加载，保存即生效。
-
-<p align="center"><img src="./screenshot/custom_rules.jpg" width="800" alt="自定义规则列表"/></p>
-
-<p align="center"><img src="./screenshot/custom_rule_add.jpg" width="800" alt="添加自定义规则"/></p>
 
 ### 缓存管理
 
@@ -195,11 +167,13 @@ FoxWAF 是一款**纯 Go 开发**的 Web 应用防火墙，以**单文件、零�
 
 <p align="center"><img src="./screenshot/cache.jpg" width="800" alt="缓存管理"/></p>
 
-### 已禁用规则
+### 观察室
 
-误报规则可一键禁用，不影响其他防护，随时可恢复启用。
+按观察规则记录命中的请求，可查看请求详情（请求头、GeoIP、命中规则等），便于排查误报、验证策略。
 
-<p align="center"><img src="./screenshot/disabled_rules.jpg" width="800" alt="已禁用规则"/></p>
+<p align="center"><img src="./screenshot/observatory.jpg" width="800" alt="观察室"/></p>
+
+<p align="center"><img src="./screenshot/observatory_detail.jpg" width="800" alt="观察详情"/></p>
 
 ### 插件管理
 
@@ -211,6 +185,8 @@ FOXWAF Pro 插件系统基于 Go `plugin` 原生扩展，支持热加载 / 热�
 
 <p align="center"><img src="./screenshot/plugins.jpg" width="800" alt="插件管理"/></p>
 
+<p align="center"><img src="./screenshot/plugin_market.jpg" width="800" alt="插件市场"/></p>
+
 > 🔌 **开发者文档**：如何构建插件、编写插件代码、打包格式与导入方式，完整指南见 [**插件开发指南 · doc/plugin-development.md**](./doc/plugin-development.md)。
 >
 > 📈 **性能文档**：单核 QPS / 协议对比 / 复现命令，见 [**单核 QPS 性能测试报告 · doc/perf-single-core-qps.md**](./doc/perf-single-core-qps.md)。
@@ -221,31 +197,9 @@ FOXWAF Pro 插件系统基于 Go `plugin` 原生扩展，支持热加载 / 热�
 
 <p align="center"><img src="./screenshot/settings.jpg" width="800" alt="系统设置"/></p>
 
-### 面板设置
+证书模板管理：
 
-修改管理员密码、安全入口、面板端口，在线完成运维操作。
-
-<p align="center"><img src="./screenshot/panel_settings.jpg" width="800" alt="面板设置"/></p>
-
-### 反馈系统
-
-内置反馈通道，用户可在拦截页面提交误报反馈，管理员在面板中审核处理。
-
-<p align="center"><img src="./screenshot/feedback_submit.jpg" width="800" alt="提交反馈"/></p>
-
-<p align="center"><img src="./screenshot/feedback_list.jpg" width="800" alt="反馈列表"/></p>
-
-### 跳转事件
-
-记录并展示所有 301/302 跳转事件，便于排查配置问题。
-
-<p align="center"><img src="./screenshot/redirect_event.jpg" width="800" alt="跳转事件"/></p>
-
-### 命令行工具
-
-`foxwaf` CLI 提供完整的服务管理能力：
-
-<p align="center"><img src="./screenshot/foxwaf_status.jpg" width="800" alt="foxwaf status"/></p>
+<p align="center"><img src="./screenshot/cert_template.jpg" width="800" alt="证书模板"/></p>
 
 ---
 
