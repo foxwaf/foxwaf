@@ -192,6 +192,8 @@ FOXWAF Pro 插件系统基于 Go `plugin` 原生扩展，把业务专属安全�
 > 🔌 **开发者文档**：导出符号（含 `OnBlock` / `OnResponseHeaders` / `OnResponseBody` / `SetPluginConfig`）、`plugin.yaml` 配置、管理/事件 API、构建打包与导入方式，完整指南见 [**插件开发指南 · doc/plugin-development.md**](./doc/plugin-development.md)。
 >
 > 📈 **性能文档**：单核 QPS / 协议对比 / 复现命令，见 [**单核 QPS 性能测试报告 · doc/perf-single-core-qps.md**](./doc/perf-single-core-qps.md)。
+>
+> 🔑 **OpenAPI 文档**：PRO 专属 Bearer Token 鉴权、Scope 权限与全量管理接口（ACL / CC / 规则 / 站点 / 攻击日志 / 缓存 / 插件等）调用参考，见 [**OpenAPI 调用文档 · doc/openapi.md**](./doc/openapi.md)。
 
 ### 系统设置
 
