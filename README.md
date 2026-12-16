@@ -56,7 +56,7 @@ FoxWAF 是一款**纯 Go 开发**的 Web 应用防火墙，以**单文件、零�
 | 安全规则 | 内置规则 + 自定义规则，修改后毫秒级生效 |
 | ACL 策略 | IP 黑白名单增删改，无需重启 |
 | CC 防护 | 频率限制规则实时更新 |
-| 插件系统 | 插件热加载 / 热卸载，扩展能力不中断服务 |
+| 插件系统 | 插件热加载 / 配置热重载，支持站点作用域与阈值注入 |
 | SSL 证书 | 证书上传后自动加载，HTTPS 连接无感切换 |
 | 系统设置 | 安全开关、匹配灵敏度等参数即改即生效 |
 
@@ -177,17 +177,19 @@ FoxWAF 是一款**纯 Go 开发**的 Web 应用防火墙，以**单文件、零�
 
 ### 插件管理
 
-FOXWAF Pro 插件系统基于 Go `plugin` 原生扩展，支持热加载 / 热卸载，可把业务专属安全逻辑直接注入请求处理流水线，不中断任何请求。
+FOXWAF Pro 插件系统基于 Go `plugin` 原生扩展，把业务专属安全逻辑直接注入请求处理流水线，不中断任何请求；支持热加载与配置热重载，启用状态、执行顺序、挂载位置、站点作用域与阈值均可运行期调整。
 
-- 支持请求前、检测中、转发前、响应后等钩子，适合扩展 User-Agent 校验、响应内容审计、Webhook / SIEM 投递、第三方威胁情报对接等能力。
-- 当前普通构建工具链为官方 `go1.26.4`。插件必须使用与运行中 WAF 主程序完全一致的 Go 工具链和依赖版本编译，否则 Go plugin ABI 不匹配会导致加载失败。
-- 原生 `.so` 插件仅面向 Linux `amd64` / `arm64`，插件等同本机代码执行，请只加载来源可信并经过验证的构建产物。
+- **全阶段钩子**：请求前 `Handler`（`front` / `before_cc` / `before_waf` / `before_origin`，`after` 与 `before_origin` 等价且为默认）、引擎拦截通知 `OnBlock`、响应头改写 `OnResponseHeaders`、响应体检测 `OnResponseBody`（32KB 上限，buffered 分支可阻断）、响应后 `AfterResponse`。
+- **细粒度管控**：按站点作用域（`sites`）生效；阈值经 `plugin.yaml` 的 `options` 注入 `SetPluginConfig`；宿主 API 提供可信 `getClientIP`、零信任 `isWhitelisted` 与带 TTL 的自动 ACL 拉黑。
+- **可观测**：插件日志事件经 WebSocket 实时推送，面板内可看每插件统计与最近事件。
+- **构建约束**：当前构建使用官方 `go1.24.9`（以 `/api/plugins/marketplace` 返回的 `current_go` 为准）。插件必须用与运行中主程序完全一致的 Go 工具链和依赖版本编译，否则 Go plugin ABI 不匹配会导致加载失败。
+- **平台与安全**：原生 `.so` 仅面向 Linux `amd64` / `arm64`，插件等同本机代码执行，请只加载来源可信并经过验证的构建产物；已加载的 `.so` 运行期不可真正卸载（禁用即时生效，删除/替换需重启进程释放）。
 
 <p align="center"><img src="./screenshot/plugins.jpg" width="800" alt="插件管理"/></p>
 
 <p align="center"><img src="./screenshot/plugin_market.jpg" width="800" alt="插件市场"/></p>
 
-> 🔌 **开发者文档**：如何构建插件、编写插件代码、打包格式与导入方式，完整指南见 [**插件开发指南 · doc/plugin-development.md**](./doc/plugin-development.md)。
+> 🔌 **开发者文档**：导出符号（含 `OnBlock` / `OnResponseHeaders` / `OnResponseBody` / `SetPluginConfig`）、`plugin.yaml` 配置、管理/事件 API、构建打包与导入方式，完整指南见 [**插件开发指南 · doc/plugin-development.md**](./doc/plugin-development.md)。
 >
 > 📈 **性能文档**：单核 QPS / 协议对比 / 复现命令，见 [**单核 QPS 性能测试报告 · doc/perf-single-core-qps.md**](./doc/perf-single-core-qps.md)。
 
