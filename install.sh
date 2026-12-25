@@ -468,20 +468,21 @@ download_foxwaf_image_bundle() {
     mirror_download "foxwaf-image.tar.gz" "${tmp}/image.tar.gz" "$ver" "$fb" "Docker 镜像"
 }
 
-# 首次启动时 WAF 会把随机初始密码打印到 stderr（仅一次），从容器日志中抓取明文。
-# Docker 冷启动可能较慢，循环重试直到出现密码行或超时。
+# 首次启动时 WAF 会把随机初始密码明文写到 data 卷的 0600 文件（不再打印到容器日志），
+# Docker 冷启动可能较慢，循环重试直到文件出现或超时；读到后立即删除宿主机文件。
 capture_initial_password() {
     # 仅全新生成默认配置时才会有初始随机密码
     [[ "$FRESH_DEFAULT_CONF" != "true" ]] && return 1
-    local attempt logs pw
+    local attempt pwfile pw
+    pwfile="${INSTALL_DIR}/data/.initial_admin_password"
     for attempt in $(seq 1 30); do
-        logs=$(docker logs foxwaf 2>&1 || true)
-        # 去除 ANSI 颜色码后提取"初始随机密码: XXXXXX"（定长 6 位字母数字）
-        pw=$(printf '%s' "$logs" | sed 's/\x1b\[[0-9;]*m//g' \
-            | grep -oP '初始随机密码[:：]\s*\K[A-Za-z0-9]{6}' | head -1 || true)
-        if [[ -n "$pw" ]]; then
-            ADMIN_INITIAL_PASSWORD="$pw"
-            return 0
+        if [[ -f "$pwfile" && -s "$pwfile" ]]; then
+            pw=$(tr -d '\r\n' < "$pwfile" 2>/dev/null | tr -d ' ' || true)
+            if [[ -n "$pw" ]]; then
+                ADMIN_INITIAL_PASSWORD="$pw"
+                rm -f "$pwfile" 2>/dev/null || true
+                return 0
+            fi
         fi
         # 容器若已退出则无需再等
         if ! docker inspect foxwaf &>/dev/null \
@@ -585,6 +586,10 @@ services:
       # 宿主机启用 AppArmor 时（Ubuntu 20.04+ 默认开启），docker-default profile 会拦
       # bwrap 在 mount namespace 里对 / 做 slave 重挂载（Failed to make / slave）。
       - apparmor:unconfined
+    # 发布版容器不保留任何 stdout/stderr 日志：docker 直接丢弃容器输出，
+    # docker logs / compose logs 都读不到内容，避免敏感信息经日志外泄。
+    logging:
+      driver: none
 DEOF
     log_ok "Compose 配置已生成（conf.yaml、data/ 与插件配置已持久化）"
     echo "$VERSION" > "$INSTALL_DIR/.version"
@@ -601,7 +606,7 @@ DEOF
         if docker inspect foxwaf &>/dev/null && [[ "$(docker inspect foxwaf --format '{{.State.Running}}' 2>/dev/null)" == "true" ]]; then
             log_ok "FoxWAF 运行中"
         else
-            log_warn "容器可能未正常启动，请检查: foxwaf logs"
+            log_warn "容器可能未正常启动，请检查: foxwaf status / foxwaf fix"
         fi
         if [[ "$FRESH_DEFAULT_CONF" == "true" ]]; then
             # 后台子进程修改不到父变量，用临时文件回传抓取结果
@@ -614,7 +619,7 @@ DEOF
             if [[ -n "$ADMIN_INITIAL_PASSWORD" ]]; then
                 log_ok "初始密码已获取"
             else
-                log_warn "暂未获取到初始密码，可稍后用 foxwaf logs 查看"
+                log_warn "暂未获取到初始密码，可查看 ${INSTALL_DIR}/data/.initial_admin_password 或执行 foxwaf reset-auth 重设"
             fi
         fi
     fi
@@ -692,9 +697,8 @@ do_status() {
     else echo -e "  状态  ${R}已停止${N}"; fi
   fi; echo ""
 }
-do_logs() { if is_docker; then docker logs -f --tail 100 "$CONTAINER" 2>/dev/null || (cd "$INSTALL_DIR" && docker compose logs -f --tail 100); else [[ -f "$INSTALL_DIR/waf.log" ]] && tail -f -n 100 "$INSTALL_DIR/waf.log" || err "无日志"; fi; }
 do_version() { [[ -f "$INSTALL_DIR/.version" ]] && echo "FoxWAF $(cat "$INSTALL_DIR/.version")" || echo "FoxWAF (unknown)"; }
-case "${1:-}" in start) do_start;; stop) do_stop;; restart) do_restart;; status) do_status;; logs) do_logs;; version) do_version;; *) echo -e "\n  ${B}foxwaf${N} start|stop|restart|status|logs|version\n";; esac
+case "${1:-}" in start) do_start;; stop) do_stop;; restart) do_restart;; status) do_status;; version) do_version;; *) echo -e "\n  ${B}foxwaf${N} start|stop|restart|status|version\n";; esac
 FEOF
 }
 
@@ -747,9 +751,9 @@ print_success() {
         if [[ -n "$ADMIN_INITIAL_PASSWORD" ]]; then
             echo -e "  ${DIM}密码${RESET}      ${BOLD}${GREEN}${ADMIN_INITIAL_PASSWORD}${RESET}  ${DIM}(初始随机密码，仅显示一次，请尽快登录修改)${RESET}"
         elif [[ "$NO_START" == "true" ]]; then
-            echo -e "  ${DIM}密码${RESET}      首次启动时随机生成，请用 ${BOLD}foxwaf logs${RESET} 查看“初始随机密码”"
+            echo -e "  ${DIM}密码${RESET}      首次启动时随机生成，启动后查看 ${BOLD}${INSTALL_DIR}/data/.initial_admin_password${RESET} 或执行 ${BOLD}foxwaf reset-auth${RESET} 重设"
         else
-            echo -e "  ${DIM}密码${RESET}      已随机生成，请用 ${BOLD}foxwaf logs${RESET} 查看“初始随机密码”"
+            echo -e "  ${DIM}密码${RESET}      已随机生成，可查看 ${BOLD}${INSTALL_DIR}/data/.initial_admin_password${RESET} 或执行 ${BOLD}foxwaf reset-auth${RESET} 重设"
         fi
     else
         echo -e "  ${DIM}密码${RESET}      已保留现有 conf.yaml 配置，安装器不显示密码"
@@ -757,7 +761,6 @@ print_success() {
     echo ""
     echo -e "  ${DIM}常用命令:${RESET}"
     echo -e "    foxwaf status     ${DIM}运行状态${RESET}"
-    echo -e "    foxwaf logs       ${DIM}查看日志${RESET}"
     echo -e "    foxwaf restart    ${DIM}重启服务${RESET}"
     echo -e "    foxwaf export     ${DIM}备份数据${RESET}"
     echo -e "    foxwaf update     ${DIM}检查更新${RESET}"

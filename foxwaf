@@ -60,7 +60,7 @@ spinner() {
     trap '_show_cursor; trap - INT EXIT' EXIT
     tput civis 2>/dev/null
     while kill -0 "$pid" 2>/dev/null; do
-        printf "\r  ${M}%s${N}  ${DM}%s${N}  " "${frames[$i]}" "$msg"
+        printf "\r\033[2K  ${M}%s${N}  ${DM}%s${N}  " "${frames[$i]}" "$msg"
         i=$(( (i+1) % ${#frames[@]} ))
         sleep 0.1
     done
@@ -70,19 +70,73 @@ spinner() {
     return $?
 }
 
+# ── 进度条文本工具（CJK 全角按 2 列算，保证多条下载进度条的列位置对齐）──
+_disp_width() {
+    local s="$1" i n=0 len b
+    s=$(printf '%s' "$s" | sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g')
+    local LC_ALL=C
+    len=${#s}
+    for ((i=0; i<len; i++)); do
+        printf -v b '%d' "'${s:i:1}" 2>/dev/null || b=0
+        if (( b < 0x80 )); then
+            n=$((n+1))
+        elif (( (b & 0xC0) != 0x80 )); then
+            n=$((n+2))
+        fi
+    done
+    printf '%d' "$n"
+}
+
+_pad_disp() {
+    local s="$1" width="${2:-24}" w pad
+    w=$(_disp_width "$s")
+    pad=$(( width - w ))
+    (( pad < 0 )) && pad=0
+    printf '%s' "$s"
+    printf '%*s' "$pad" ''
+}
+
+# 字节数统一格式（B / KB / MB，KB/MB 保留 1 位小数；纯整数算，刷新时不起 awk）
+_fmt_bytes() {
+    local b="${1:-0}" t
+    [[ "$b" =~ ^[0-9]+$ ]] || b=0
+    if (( b >= 1048576 )); then
+        t=$(( b * 10 / 1048576 ))
+        printf '%d.%d MB' $((t / 10)) $((t % 10))
+    elif (( b >= 1024 )); then
+        t=$(( b * 10 / 1024 ))
+        printf '%d.%d KB' $((t / 10)) $((t % 10))
+    else
+        printf '%d B' "$b"
+    fi
+}
+
+# 整行清屏：进度条、spinner 退出、失败重试共用，避免上一帧残影
+_clear_progress_line() {
+    [[ "$IS_TTY" == "true" ]] && printf '\r\033[2K'
+}
+
+# 固定列宽进度条：`  ·  <标签 24 显示列>  <条 24 格>  <百分比 4 列右对齐>  <已下载/总计>`
+# 标签按显示宽度补齐（CJK 算 2 列），每帧 \r\033[2K 整行重绘；完成后由调用方补换行。
 progress_bar() {
-    local cur=$1 tot=$2 label="${3:-}" w=30
+    local cur=${1:-0} tot=${2:-0} label="${3:-}" w=24
     [[ "$IS_TTY" != "true" ]] && return 0
+    [[ "$cur" =~ ^[0-9]+$ ]] || cur=0
+    [[ "$tot" =~ ^[0-9]+$ ]] || tot=0
     (( tot <= 0 )) && return 0
-    local pct=$((cur*100/tot))
-    (( pct > 100 )) && pct=100
-    local filled=$((cur*w/tot))
+    (( cur > tot )) && cur=$tot
+    local pct=$(( cur * 100 / tot ))
+    local filled=$(( cur * w / tot ))
     (( filled > w )) && filled=$w
-    local empty=$((w-filled))
-    local bar=""
-    for ((i=0;i<filled;i++)); do bar+="█"; done
-    for ((i=0;i<empty;i++)); do bar+="░"; done
-    printf "\r\033[2K  ${DM}·${N}  ${DM}%-12s${N} ${C}%s${N} ${DM}%3d%%${N}" "$label" "$bar" "$pct"
+    local bar="" i
+    for ((i=0; i<w; i++)); do
+        if (( i < filled )); then bar+="█"; else bar+="░"; fi
+    done
+    local padlabel size
+    padlabel=$(_pad_disp "$label" 24)
+    size="$(_fmt_bytes "$cur")/$(_fmt_bytes "$tot")"
+    printf '\r\033[2K  %s·%s  %s%s%s  %s%s%s  %s%4s%s  %s%s%s' \
+        "$DM" "$N" "$DM" "$padlabel" "$N" "$C" "$bar" "$N" "$DM" "${pct}%" "$N" "$DM" "$size" "$N"
 }
 
 probe_total_size() {
@@ -139,6 +193,7 @@ download_with_progress() {
                 return 0
             fi
         fi
+        _clear_progress_line
         rm -f "$tmpfile"
         [[ "$attempt" -lt 3 ]] && sleep $((attempt * 2))
     done
@@ -275,6 +330,10 @@ services:
       # 宿主机启用 AppArmor 时（Ubuntu 20.04+ 默认开启），docker-default profile 会拦
       # bwrap 在 mount namespace 里对 / 做 slave 重挂载（Failed to make / slave）。
       - apparmor:unconfined
+    # 发布版容器不保留任何 stdout/stderr 日志：driver: none 由 docker 直接丢弃容器输出，
+    # docker logs / compose logs 都读不到内容，避免会话/路径/凭据片段经日志外泄。
+    logging:
+      driver: none
 DEOF
 }
 
@@ -889,13 +948,152 @@ do_status() {
     _gap
 }
 
-do_logs() {
-    if is_docker; then
-        docker logs -f --tail 100 "$CONTAINER" 2>/dev/null || \
-            (cd "$INSTALL_DIR" && docker compose logs -f --tail 100)
-    else
-        [[ -f "${INSTALL_DIR}/waf.log" ]] && tail -f -n 100 "${INSTALL_DIR}/waf.log" || log_err "日志文件不存在"
+# ╔═══════════════════════════════════════════════════════════════╗
+# ║  沙箱权限/日志配置自检与修复（foxwaf fix）                      ║
+# ╚═══════════════════════════════════════════════════════════════╝
+
+_compose_has_sandbox_caps() {
+    local f="$1"
+    grep -q 'SYS_ADMIN' "$f" 2>/dev/null || return 1
+    grep -q 'seccomp:unconfined' "$f" 2>/dev/null || return 1
+    grep -q 'apparmor:unconfined' "$f" 2>/dev/null || return 1
+    return 0
+}
+
+_compose_has_logging_none() {
+    local f="$1"
+    awk '
+        /^[[:space:]]*logging:[[:space:]]*$/ { inlog=1; next }
+        inlog && /^[[:space:]]*driver:[[:space:]]*none[[:space:]]*$/ { found=1; exit }
+        inlog && /^[^[:space:]#]/ { inlog=0 }
+        END { exit(found ? 0 : 1) }
+    ' "$f" 2>/dev/null
+}
+
+_container_running() {
+    [[ "$(docker inspect "$CONTAINER" --format '{{.State.Running}}' 2>/dev/null)" == "true" ]]
+}
+
+_container_has_sandbox_caps() {
+    local caps opts
+    caps=$(docker inspect "$CONTAINER" --format '{{json .HostConfig.CapAdd}}' 2>/dev/null) || return 1
+    opts=$(docker inspect "$CONTAINER" --format '{{json .HostConfig.SecurityOpt}}' 2>/dev/null) || return 1
+    [[ "$caps" == *'"SYS_ADMIN"'* ]] || return 1
+    [[ "$opts" == *'seccomp:unconfined'* ]] || return 1
+    [[ "$opts" == *'apparmor:unconfined'* ]] || return 1
+    return 0
+}
+
+_container_logging_none() {
+    [[ "$(docker inspect "$CONTAINER" --format '{{.HostConfig.LogConfig.Driver}}' 2>/dev/null)" == "none" ]]
+}
+
+# do_fix：把部署里的 compose 重写成规范模板（cap_add:SYS_ADMIN +
+# security_opt seccomp/apparmor unconfined + logging driver:none）并 --force-recreate
+# 让配置真正生效；校验不通过自动恢复原 compose 并重建。`--force` 跳过"无需修复"判定。
+do_fix() {
+    local force=0
+    [[ "${1:-}" == "--force" ]] && force=1
+    log_step "修复容器沙箱权限与日志配置"
+
+    if ! is_docker; then
+        log_ok "当前为裸机模式，无需修复容器配置"
+        return 0
     fi
+
+    local cf img
+    cf=$(_compose_file)
+    [[ -z "$cf" ]] && cf="${INSTALL_DIR}/docker-compose.yml"
+    if [[ ! -f "$cf" ]]; then
+        log_err "未找到 compose 文件: ${cf}"
+        log_dim "请确认安装目录: ${INSTALL_DIR}（或重新执行安装脚本）"
+        return 1
+    fi
+    img=$(grep -m1 '^[[:space:]]*image:' "$cf" 2>/dev/null | sed 's/^[[:space:]]*image:[[:space:]]*//;s/[[:space:]]*$//;s/^["'\'']//;s/["'\'']$//')
+    if [[ -z "$img" ]]; then
+        img=$(docker inspect "$CONTAINER" --format '{{.Config.Image}}' 2>/dev/null || true)
+    fi
+    [[ -z "$img" ]] && img="foxwaf:latest"
+
+    local miss=()
+    _compose_has_sandbox_caps "$cf" || miss+=("compose 缺沙箱权限（cap_add SYS_ADMIN / seccomp:unconfined / apparmor:unconfined）")
+    _compose_has_logging_none "$cf" || miss+=("compose 缺 logging.driver: none")
+    if ! _container_running; then
+        miss+=("容器 ${CONTAINER} 未运行")
+    else
+        _container_has_sandbox_caps || miss+=("运行中容器缺沙箱权限（HostConfig.CapAdd / SecurityOpt）")
+        _container_logging_none || miss+=("运行中容器日志驱动不是 none（HostConfig.LogConfig.Driver）")
+    fi
+
+    if (( ${#miss[@]} == 0 && force == 0 )); then
+        log_ok "容器沙箱权限与日志配置均已正常，无需修复"
+        log_dim "容器: ${CONTAINER}  ·  compose: ${cf}"
+        log_dim "若 AI 助手仍报 namespace 不可用，请把 docker info 与宿主机 seccomp/AppArmor 状态发给排查"
+        return 0
+    fi
+
+    local i
+    if (( ${#miss[@]} > 0 )); then
+        for ((i=0; i<${#miss[@]}; i++)); do
+            log_warn "检测到问题: ${miss[$i]}"
+        done
+    else
+        log_info "配置检查正常，因 --force 强制重建"
+    fi
+
+    local ts backup tmpcf
+    ts=$(date +%Y%m%d_%H%M%S)
+    backup="${cf}.bak.${ts}"
+    if ! cp -p "$cf" "$backup" 2>/dev/null; then
+        log_err "备份 compose 失败: ${backup}"
+        return 1
+    fi
+    log_dim "已备份 compose: ${backup}"
+
+    tmpcf="${cf}.tmp.$$"
+    if ! _write_docker_compose "$tmpcf" "$img"; then
+        rm -f "$tmpcf"
+        log_err "生成 compose 失败"
+        return 1
+    fi
+    if ! mv -f "$tmpcf" "$cf"; then
+        rm -f "$tmpcf"
+        log_err "写入 compose 失败"
+        return 1
+    fi
+    log_ok "已重写 compose（cap_add:SYS_ADMIN + seccomp/apparmor unconfined + logging.driver:none）"
+
+    log_step "重建容器使配置生效"
+    (cd "$INSTALL_DIR" && docker compose up -d --force-recreate &>/dev/null) &
+    if spinner $! "重建容器"; then
+        _clear_progress_line
+    else
+        _clear_progress_line
+        log_err "重建容器失败，正在恢复原 compose"
+        cp -p "$backup" "$cf" 2>/dev/null || true
+        (cd "$INSTALL_DIR" && docker compose up -d --force-recreate &>/dev/null) || true
+        return 1
+    fi
+    sleep 1
+
+    local bad=0 why=""
+    if ! _container_running; then
+        bad=1; why="容器未处于运行状态"
+    elif ! _container_has_sandbox_caps; then
+        bad=1; why="容器仍缺沙箱权限（CapAdd / SecurityOpt 未生效）"
+    elif ! _container_logging_none; then
+        bad=1; why="容器日志驱动仍不是 none"
+    fi
+    if (( bad == 1 )); then
+        log_err "修复校验失败: ${why}"
+        log_dim "正在恢复原 compose 并重建"
+        cp -p "$backup" "$cf" 2>/dev/null || true
+        (cd "$INSTALL_DIR" && docker compose up -d --force-recreate &>/dev/null) || true
+        return 1
+    fi
+    log_ok "修复完成：容器沙箱权限已生效，日志驱动为 none"
+    log_dim "验证: docker inspect ${CONTAINER} --format '{{json .HostConfig.CapAdd}} {{json .HostConfig.SecurityOpt}} {{.HostConfig.LogConfig.Driver}}'"
+    return 0
 }
 
 # ╔═══════════════════════════════════════════════════════════════╗
@@ -1176,6 +1374,7 @@ _download_one() {
             mv "$tmpfile" "$dest"
             return 0
         fi
+        _clear_progress_line
         rm -f "$tmpfile"
         return 1
     fi
@@ -1185,10 +1384,11 @@ _download_one() {
     spinner $! "$label"
     ret=$?
     if [[ $ret -eq 0 && -f "$tmpfile" ]]; then
-        [[ "$IS_TTY" == "true" ]] && echo ""
+        _clear_progress_line
         mv "$tmpfile" "$dest"
         return 0
     fi
+    _clear_progress_line
     rm -f "$tmpfile"
     return 1
 }
@@ -1425,6 +1625,10 @@ do_update() {
                 return 1
             fi
             (( cli_ready == 1 )) && _install_cli_update "${tmp}/foxwaf.new"
+            # 非致命自检：老 CLI 重写 compose 会抹掉沙箱权限，升级完提示用户可一键修复
+            if ! _container_has_sandbox_caps || ! _container_logging_none; then
+                log_warn "检测到容器沙箱权限/日志配置缺失，可执行 foxwaf fix 修复"
+            fi
             _gap
             if [[ "$cmp" == "-1" ]]; then
                 log_ok "降级完成  ${DM}${cv} → ${R}${B}${nv}${N}"
@@ -1520,11 +1724,11 @@ show_help() {
     printf "    ${W}stop${N}        ${DM}停止服务${N}\n"
     printf "    ${W}restart${N}     ${DM}重启服务${N}\n"
     printf "    ${W}status${N}      ${DM}运行状态${N}\n"
-    printf "    ${W}logs${N}        ${DM}实时日志${N}\n"
     _gap
     printf "  ${C}${B}维护${N}\n"
     _gap
     printf "    ${W}update${N}      ${DM}检查并安装更新 ${DM}[--allow-downgrade] [--mirror github|gitcode]${N}\n"
+    printf "    ${W}fix${N}        ${DM}修复容器沙箱权限与日志配置（重建容器） ${DM}[--force]${N}\n"
     printf "    ${W}rollback${N}    ${DM}回滚完整镜像、资源和管理脚本 ${DM}[版本|latest|--list]${N}\n"
     printf "    ${W}export${N}      ${DM}Docker：容器快照（docker commit+save）；裸机：目录文件${N}\n"
     printf "    ${W}import${N}      ${DM}恢复备份 ${DM}[foxwaf import <file>]${N}\n"
@@ -1584,8 +1788,8 @@ case "${1:-}" in
     stop)      do_stop ;;
     restart)   do_restart ;;
     status)    do_status_live ;;
-    logs)      do_logs ;;
     update)    shift; do_update "$@" ;;
+    fix)       do_fix "${2:-}" ;;
     rollback)  do_rollback "${2:-latest}" ;;
     export)    do_export ;;
     import)    do_import "${2:-}" ;;
