@@ -494,6 +494,56 @@ capture_initial_password() {
     return 1
 }
 
+# ─── AI 沙箱环境体检（bubblewrap / 宿主内核 openat2）──────────────────────────
+# 规则与 foxwaf CLI 的 _sandbox_probe_image 一致：探针失败分 needs_fallback（宿主内核
+# <5.6 无 openat2）/ denied（namespace 权限）/ missing。命中 fallback 时从镜像里取
+# /usr/lib/foxwaf/bwrap-compat 挂进 /usr/bin/bwrap，避免老内核上 AI 助手整块不可用。
+SANDBOX_MODE="native"
+_sandbox_classify() {
+    local rc="$1" out="$2"
+    if [[ "$rc" == "0" ]]; then echo "native"; return 0; fi
+    if echo "$out" | grep -qiE 'Function not implemented|Can.t open source'; then echo "needs_fallback"; return 0; fi
+    if echo "$out" | grep -qiE 'No permissions to create new namespace|Failed to make / slave|Operation not permitted|Permission denied'; then echo "denied"; return 0; fi
+    if echo "$out" | grep -qiE 'No such file or directory|not found'; then echo "missing"; return 0; fi
+    echo "unavailable"
+}
+_inst_probe_sandbox() {
+    local img="$1" out rc
+    out=$(docker run --rm \
+        --cap-add SYS_ADMIN \
+        --security-opt seccomp=unconfined \
+        --security-opt apparmor=unconfined \
+        --entrypoint /usr/bin/bwrap "$img" \
+        --ro-bind / / --dev /dev --unshare-all -- /bin/true 2>&1); rc=$?
+    SANDBOX_MODE=$(_sandbox_classify "$rc" "$out")
+    [[ "$SANDBOX_MODE" == "needs_fallback" ]] && SANDBOX_MODE="fallback"
+    return 0
+}
+_inst_extract_bwrap_compat() {
+    local img="$1" base="$2" dir="$2/bwrap" dst="$2/bwrap/bwrap" cid
+    mkdir -p "$dir" || return 1
+    if [[ -x "$dst" && "$("$dst" --version 2>/dev/null)" == bubblewrap* ]]; then
+        return 0
+    fi
+    cid=$(docker create "$img" 2>/dev/null) || return 1
+    if ! docker cp "$cid:/usr/lib/foxwaf/bwrap-compat" "$dst" 2>/dev/null; then
+        docker rm "$cid" &>/dev/null || true
+        return 1
+    fi
+    docker rm "$cid" &>/dev/null || true
+    chmod 0755 "$dst" || return 1
+    [[ "$("$dst" --version 2>/dev/null)" == bubblewrap* ]]
+}
+_inst_sandbox_line() {
+    case "$1" in
+        native)   echo "AI 沙箱：bubblewrap 原生可用" ;;
+        fallback) echo "AI 沙箱：宿主内核无 openat2，使用兼容 bwrap（0.8.0）" ;;
+        denied)   echo "AI 沙箱不可用：容器缺少 namespace 权限（装完执行 foxwaf fix）" ;;
+        missing)  echo "AI 沙箱不可用：镜像内没有 bwrap（请重装镜像）" ;;
+        *)        echo "AI 沙箱不可用：bwrap 探测失败（装完执行 foxwaf doctor）" ;;
+    esac
+}
+
 # ─── Docker 模式安装 ─────────────────────────────────────────────────────────
 install_docker() {
     log_step "下载 (Docker 模式)"
@@ -524,6 +574,27 @@ install_docker() {
     spinner $! "正在导入 Docker 镜像"
     echo ""
     log_ok "Docker 镜像已导入"
+
+    # AI 沙箱体检：宿主内核 <5.6（无 openat2）时镜像自带 bubblewrap 会 ENOSYS，
+    # 这时从镜像里取 /usr/lib/foxwaf/bwrap-compat 挂到 /usr/bin/bwrap（compose 条件挂载）。
+    local BWRAP_MOUNT_LINE="" SB_MODE="native"
+    _inst_probe_sandbox "foxwaf:${VERSION}"
+    SB_MODE="$SANDBOX_MODE"
+    if [[ "$SB_MODE" == "fallback" ]]; then
+        if _inst_extract_bwrap_compat "foxwaf:${VERSION}" "$INSTALL_DIR"; then
+            BWRAP_MOUNT_LINE='      # 宿主内核 <5.6（无 openat2）时镜像自带 bubblewrap 跑不起来，改挂兼容 0.8.0。
+      # 这行由 .sandbox_env 驱动，foxwaf update / rollback 重写 compose 时会自动保留，别手删。
+      - ./bwrap/bwrap:/usr/bin/bwrap:ro'
+            log_ok "已准备兼容 bwrap（宿主内核无 openat2）"
+        else
+            log_warn "兼容 bwrap 准备失败，AI 助手沙箱可能不可用（装完执行 foxwaf fix）"
+            SB_MODE="unavailable"
+        fi
+    elif [[ "$SB_MODE" != "native" ]]; then
+        log_warn "$(_inst_sandbox_line "$SB_MODE")"
+    else
+        log_dim "AI 沙箱：bubblewrap 原生可用"
+    fi
 
     log_step "配置"
     mkdir -p "$INSTALL_DIR/data"
@@ -575,6 +646,7 @@ services:
     volumes:
       - ./conf.yaml:/app/conf.yaml
       - ./data:/app/data
+${BWRAP_MOUNT_LINE}
     # AI 助手（codex）的沙箱依赖 bubblewrap 创建 user/pid namespace。docker 默认丢弃
     # CAP_SYS_ADMIN 且 seccomp 拦 unshare，bwrap 会直接报
     # "bwrap: No permissions to create new namespace"，agent 连只读命令都跑不了。
@@ -592,6 +664,12 @@ services:
       driver: none
 DEOF
     log_ok "Compose 配置已生成（conf.yaml、data/ 与插件配置已持久化）"
+    {
+        printf 'mode=%s\n' "$SB_MODE"
+        printf 'reason=%s\n' "install"
+        printf 'kernel=%s\n' "$(uname -r 2>/dev/null)"
+        printf 'ts=%s\n' "$(date +%Y%m%d_%H%M%S)"
+    } > "$INSTALL_DIR/.sandbox_env" 2>/dev/null || true
     echo "$VERSION" > "$INSTALL_DIR/.version"
     install_foxwaf_bin
 
@@ -605,6 +683,7 @@ DEOF
         sleep 1
         if docker inspect foxwaf &>/dev/null && [[ "$(docker inspect foxwaf --format '{{.State.Running}}' 2>/dev/null)" == "true" ]]; then
             log_ok "FoxWAF 运行中"
+            log_dim "$(_inst_sandbox_line "$SB_MODE")"
         else
             log_warn "容器可能未正常启动，请检查: foxwaf status / foxwaf fix"
         fi
