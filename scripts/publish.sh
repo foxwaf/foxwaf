@@ -259,5 +259,6 @@ else
     log "已提交: $(git log --oneline -1)"
 fi
 log "推送 main..."
-git push origin main 2>&1 | tail -2
+[[ -n "$GITHUB_TOKEN" ]] || err "GITHUB_TOKEN 未配置，无法推送"
+GIT_TERMINAL_PROMPT=0 git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GH_REPO}.git" main 2>&1 | tail -2
 log "完成"

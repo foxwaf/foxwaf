@@ -1,7 +1,158 @@
 {
   "schema": 1,
-  "generated_at": 1798537512,
+  "generated_at": 1798538216,
   "items": [
+    {
+      "name": "ai-shield",
+      "title": "ai-shield",
+      "author": "FoxWaf",
+      "description": "AI 训练爬虫识别 + Prompt Injection 防御插件。",
+      "homepage": "",
+      "category": "security",
+      "official": true,
+      "versions": [
+        {
+          "name": "ai-shield",
+          "version": "1.0.0",
+          "go_version": "1.24.9",
+          "channel": "stable",
+          "packaging": "binary",
+          "min_waf_version": "",
+          "changelog": "",
+          "features": [
+            "AI 训练爬虫 UA 黑名单（GPTBot/ClaudeBot/Bytespider/PerplexityBot 等 25+）",
+            "Prompt Injection 提示词注入检测（URL/关键头/Body，中英文双语）",
+            "命中 AI 爬虫即注入 ACL（默认 15 分钟）",
+            "本地去重 60s，避免 body 巨大反复消耗 CPU"
+          ],
+          "force_upgrade": false,
+          "size": 5408401,
+          "sha256": "106531ea145851b55e0a2407dc0bd269c50807e2edcf9e5bad65133f56e6f269",
+          "sig": "",
+          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/ai-shield-v1.0.0/ai-shield-1.0.0-go1.24.9.zip"
+        }
+      ],
+      "latest": {
+        "name": "ai-shield",
+        "version": "1.0.0",
+        "go_version": "1.24.9",
+        "channel": "stable",
+        "packaging": "binary",
+        "min_waf_version": "",
+        "changelog": "",
+        "features": [
+          "AI 训练爬虫 UA 黑名单（GPTBot/ClaudeBot/Bytespider/PerplexityBot 等 25+）",
+          "Prompt Injection 提示词注入检测（URL/关键头/Body，中英文双语）",
+          "命中 AI 爬虫即注入 ACL（默认 15 分钟）",
+          "本地去重 60s，避免 body 巨大反复消耗 CPU"
+        ],
+        "force_upgrade": false,
+        "size": 5408401,
+        "sha256": "106531ea145851b55e0a2407dc0bd269c50807e2edcf9e5bad65133f56e6f269",
+        "sig": "",
+        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/ai-shield-v1.0.0/ai-shield-1.0.0-go1.24.9.zip"
+      }
+    },
+    {
+      "name": "auth-guard",
+      "title": "auth-guard",
+      "author": "FoxWaf",
+      "description": "登录暴力破解 / 撞库 / 认证探测防御插件。",
+      "homepage": "",
+      "category": "security",
+      "official": true,
+      "versions": [
+        {
+          "name": "auth-guard",
+          "version": "1.0.0",
+          "go_version": "1.24.9",
+          "channel": "stable",
+          "packaging": "binary",
+          "min_waf_version": "",
+          "changelog": "",
+          "features": [
+            "登录端点（/login /oauth/token /api/auth 等 10+ 模式）暴破/撞库保护",
+            "AfterResponse 响应后钩子统计 400/401/403/422 失败",
+            "滑动窗口 10s / 10 次失败即 ACL 封禁 1 小时",
+            "架构与 scan-guard 对齐，热路径零开销"
+          ],
+          "force_upgrade": false,
+          "size": 5403482,
+          "sha256": "743b16efaac8477e1af3f45eda862af0678fbb0dc6aa04f18dd9baf31e034560",
+          "sig": "",
+          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/auth-guard-v1.0.0/auth-guard-1.0.0-go1.24.9.zip"
+        }
+      ],
+      "latest": {
+        "name": "auth-guard",
+        "version": "1.0.0",
+        "go_version": "1.24.9",
+        "channel": "stable",
+        "packaging": "binary",
+        "min_waf_version": "",
+        "changelog": "",
+        "features": [
+          "登录端点（/login /oauth/token /api/auth 等 10+ 模式）暴破/撞库保护",
+          "AfterResponse 响应后钩子统计 400/401/403/422 失败",
+          "滑动窗口 10s / 10 次失败即 ACL 封禁 1 小时",
+          "架构与 scan-guard 对齐，热路径零开销"
+        ],
+        "force_upgrade": false,
+        "size": 5403482,
+        "sha256": "743b16efaac8477e1af3f45eda862af0678fbb0dc6aa04f18dd9baf31e034560",
+        "sig": "",
+        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/auth-guard-v1.0.0/auth-guard-1.0.0-go1.24.9.zip"
+      }
+    },
+    {
+      "name": "cloud-ssrf",
+      "title": "cloud-ssrf",
+      "author": "FoxWaf",
+      "description": "SSRF（服务器端请求伪造）+ 云元数据防御插件，阻止攻击者通过服务端代理访问内网 / 云厂商 IMDS。",
+      "homepage": "",
+      "category": "security",
+      "official": true,
+      "versions": [
+        {
+          "name": "cloud-ssrf",
+          "version": "1.0.0",
+          "go_version": "1.24.9",
+          "channel": "stable",
+          "packaging": "binary",
+          "min_waf_version": "",
+          "changelog": "",
+          "features": [
+            "云元数据地址检测（169.254.169.254/metadata.google.internal/100.100.100.200/fd00:ec2::254）",
+            "危险 scheme 拦截（gopher/dict/file/ftp/ldap/jar）",
+            "URL/Referer/Body 多层扫描 + 十进制/十六进制 IP 归一化"
+          ],
+          "force_upgrade": false,
+          "size": 5410824,
+          "sha256": "1900574b5658ac179addeda6d7ab3512e390678c8eb8b20cae5b0a39dcf9ffc2",
+          "sig": "",
+          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/cloud-ssrf-v1.0.0/cloud-ssrf-1.0.0-go1.24.9.zip"
+        }
+      ],
+      "latest": {
+        "name": "cloud-ssrf",
+        "version": "1.0.0",
+        "go_version": "1.24.9",
+        "channel": "stable",
+        "packaging": "binary",
+        "min_waf_version": "",
+        "changelog": "",
+        "features": [
+          "云元数据地址检测（169.254.169.254/metadata.google.internal/100.100.100.200/fd00:ec2::254）",
+          "危险 scheme 拦截（gopher/dict/file/ftp/ldap/jar）",
+          "URL/Referer/Body 多层扫描 + 十进制/十六进制 IP 归一化"
+        ],
+        "force_upgrade": false,
+        "size": 5410824,
+        "sha256": "1900574b5658ac179addeda6d7ab3512e390678c8eb8b20cae5b0a39dcf9ffc2",
+        "sig": "",
+        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/cloud-ssrf-v1.0.0/cloud-ssrf-1.0.0-go1.24.9.zip"
+      }
+    },
     {
       "name": "filename-validator",
       "title": "filename-validator",
@@ -49,6 +200,263 @@
         "sha256": "cb1a00571815d84bc95b6c180fd7f322ea3de96a9af46e047d28ed320411a292",
         "sig": "",
         "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/filename-validator-v1.0.0/filename-validator-1.0.0-go1.24.9.zip"
+      }
+    },
+    {
+      "name": "graphql-guard",
+      "title": "graphql-guard",
+      "author": "FoxWaf",
+      "description": "GraphQL 端点滥用防御插件（Introspection / 深度爆炸 / Alias 爆炸 / 批量查询 DoS）。",
+      "homepage": "",
+      "category": "security",
+      "official": true,
+      "versions": [
+        {
+          "name": "graphql-guard",
+          "version": "1.0.0",
+          "go_version": "1.24.9",
+          "channel": "stable",
+          "packaging": "binary",
+          "min_waf_version": "",
+          "changelog": "",
+          "features": [
+            "GraphQL 端点自动识别（/graphql /graphiql /api/graphql 等）",
+            "查询深度限制（默认 10 层）防递归 DoS",
+            "Alias 数量限制（默认 50）防批量放大",
+            "生产环境 introspection（__schema/__type）默认拦截",
+            "支持 GET/POST JSON/application-graphql/form-urlencoded 多种传递方式"
+          ],
+          "force_upgrade": false,
+          "size": 5599371,
+          "sha256": "afeb26f232eb6e9b3a7551c83d60f458b03933044273c5a9fe5965fab7365474",
+          "sig": "",
+          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/graphql-guard-v1.0.0/graphql-guard-1.0.0-go1.24.9.zip"
+        }
+      ],
+      "latest": {
+        "name": "graphql-guard",
+        "version": "1.0.0",
+        "go_version": "1.24.9",
+        "channel": "stable",
+        "packaging": "binary",
+        "min_waf_version": "",
+        "changelog": "",
+        "features": [
+          "GraphQL 端点自动识别（/graphql /graphiql /api/graphql 等）",
+          "查询深度限制（默认 10 层）防递归 DoS",
+          "Alias 数量限制（默认 50）防批量放大",
+          "生产环境 introspection（__schema/__type）默认拦截",
+          "支持 GET/POST JSON/application-graphql/form-urlencoded 多种传递方式"
+        ],
+        "force_upgrade": false,
+        "size": 5599371,
+        "sha256": "afeb26f232eb6e9b3a7551c83d60f458b03933044273c5a9fe5965fab7365474",
+        "sig": "",
+        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/graphql-guard-v1.0.0/graphql-guard-1.0.0-go1.24.9.zip"
+      }
+    },
+    {
+      "name": "scan-guard",
+      "title": "scan-guard",
+      "author": "FoxWaf",
+      "description": "目录扫描 / 404 爆破拦截插件。",
+      "homepage": "",
+      "category": "security",
+      "official": true,
+      "versions": [
+        {
+          "name": "scan-guard",
+          "version": "1.0.0",
+          "go_version": "1.24.9",
+          "channel": "stable",
+          "packaging": "binary",
+          "min_waf_version": "",
+          "changelog": "",
+          "features": [
+            "目录扫描/404 爆破检测（滑动窗口 10s，阈值 30 次）",
+            "仅统计 404 响应，避免 400/401/403/405 计入扫描阈值",
+            "命中阈值后自动拉黑 IP 10 分钟（返回 WAF 统一拦截页）",
+            "IPv6 按 /64 聚合，LRU 上限 10 万 IP，避免内存放大攻击",
+            "基于 AfterResponse 响应后钩子，请求热路径零额外开销"
+          ],
+          "force_upgrade": false,
+          "size": 5404520,
+          "sha256": "ce0074b87cd1ba2a3d71e78859d0c7c6789ca99bc23a36eec00bf4e76ef94197",
+          "sig": "",
+          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/scan-guard-v1.0.0/scan-guard-1.0.0-go1.24.9.zip"
+        }
+      ],
+      "latest": {
+        "name": "scan-guard",
+        "version": "1.0.0",
+        "go_version": "1.24.9",
+        "channel": "stable",
+        "packaging": "binary",
+        "min_waf_version": "",
+        "changelog": "",
+        "features": [
+          "目录扫描/404 爆破检测（滑动窗口 10s，阈值 30 次）",
+          "仅统计 404 响应，避免 400/401/403/405 计入扫描阈值",
+          "命中阈值后自动拉黑 IP 10 分钟（返回 WAF 统一拦截页）",
+          "IPv6 按 /64 聚合，LRU 上限 10 万 IP，避免内存放大攻击",
+          "基于 AfterResponse 响应后钩子，请求热路径零额外开销"
+        ],
+        "force_upgrade": false,
+        "size": 5404520,
+        "sha256": "ce0074b87cd1ba2a3d71e78859d0c7c6789ca99bc23a36eec00bf4e76ef94197",
+        "sig": "",
+        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/scan-guard-v1.0.0/scan-guard-1.0.0-go1.24.9.zip"
+      }
+    },
+    {
+      "name": "smuggler-guard",
+      "title": "smuggler-guard",
+      "author": "FoxWaf",
+      "description": "HTTP 请求走私（HTTP Request Smuggling）防御插件，纵深防御层。",
+      "homepage": "",
+      "category": "security",
+      "official": true,
+      "versions": [
+        {
+          "name": "smuggler-guard",
+          "version": "1.0.0",
+          "go_version": "1.24.9",
+          "channel": "stable",
+          "packaging": "binary",
+          "min_waf_version": "",
+          "changelog": "",
+          "features": [
+            "HTTP 请求走私检测（CL.TE/TE.CL/多重 CL/多重 TE/混淆 TE）",
+            "CRLF 注入头值检查",
+            "异常 Content-Length（负数/超 1GB/逗号/非数字）",
+            "3 次 60s 内命中即 ACL 封 30 分钟"
+          ],
+          "force_upgrade": false,
+          "size": 5401260,
+          "sha256": "dcaf8ff1dc984ebc367b7bb1d5c45239966ff372590415294c8361c2eb989e99",
+          "sig": "",
+          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/smuggler-guard-v1.0.0/smuggler-guard-1.0.0-go1.24.9.zip"
+        }
+      ],
+      "latest": {
+        "name": "smuggler-guard",
+        "version": "1.0.0",
+        "go_version": "1.24.9",
+        "channel": "stable",
+        "packaging": "binary",
+        "min_waf_version": "",
+        "changelog": "",
+        "features": [
+          "HTTP 请求走私检测（CL.TE/TE.CL/多重 CL/多重 TE/混淆 TE）",
+          "CRLF 注入头值检查",
+          "异常 Content-Length（负数/超 1GB/逗号/非数字）",
+          "3 次 60s 内命中即 ACL 封 30 分钟"
+        ],
+        "force_upgrade": false,
+        "size": 5401260,
+        "sha256": "dcaf8ff1dc984ebc367b7bb1d5c45239966ff372590415294c8361c2eb989e99",
+        "sig": "",
+        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/smuggler-guard-v1.0.0/smuggler-guard-1.0.0-go1.24.9.zip"
+      }
+    },
+    {
+      "name": "tool-fingerprint",
+      "title": "tool-fingerprint",
+      "author": "FoxWaf",
+      "description": "安全扫描器 / 渗透工具指纹识别插件，把\"拿工具来扫\"的行为在第一个请求就拦下。",
+      "homepage": "",
+      "category": "security",
+      "official": true,
+      "versions": [
+        {
+          "name": "tool-fingerprint",
+          "version": "1.0.0",
+          "go_version": "1.24.9",
+          "channel": "stable",
+          "packaging": "binary",
+          "min_waf_version": "",
+          "changelog": "",
+          "features": [
+            "扫描器 UA 指纹（sqlmap/nuclei/acunetix/nikto/ffuf/xray/zaproxy 等 35+）",
+            "特征头/路径识别（acunetix-aspect、nuclei-template、{{BaseURL}}）",
+            "OOB 域名黑名单（burpcollaborator/oast.*/interact.sh/dnslog）",
+            "单次命中即 ACL 封 1 小时，本地去重 60s"
+          ],
+          "force_upgrade": false,
+          "size": 5401412,
+          "sha256": "1fadb65d2382b9e0790ac73d9c9482a490a01841f298b561f50fd5f35651f3b6",
+          "sig": "",
+          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/tool-fingerprint-v1.0.0/tool-fingerprint-1.0.0-go1.24.9.zip"
+        }
+      ],
+      "latest": {
+        "name": "tool-fingerprint",
+        "version": "1.0.0",
+        "go_version": "1.24.9",
+        "channel": "stable",
+        "packaging": "binary",
+        "min_waf_version": "",
+        "changelog": "",
+        "features": [
+          "扫描器 UA 指纹（sqlmap/nuclei/acunetix/nikto/ffuf/xray/zaproxy 等 35+）",
+          "特征头/路径识别（acunetix-aspect、nuclei-template、{{BaseURL}}）",
+          "OOB 域名黑名单（burpcollaborator/oast.*/interact.sh/dnslog）",
+          "单次命中即 ACL 封 1 小时，本地去重 60s"
+        ],
+        "force_upgrade": false,
+        "size": 5401412,
+        "sha256": "1fadb65d2382b9e0790ac73d9c9482a490a01841f298b561f50fd5f35651f3b6",
+        "sig": "",
+        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/tool-fingerprint-v1.0.0/tool-fingerprint-1.0.0-go1.24.9.zip"
+      }
+    },
+    {
+      "name": "useragent-validator",
+      "title": "useragent-validator",
+      "author": "FoxWaf",
+      "description": "用于在请求进入主 WAF 规则前进行 User-Agent 基础风控。",
+      "homepage": "",
+      "category": "security",
+      "official": true,
+      "versions": [
+        {
+          "name": "useragent-validator",
+          "version": "1.0.0",
+          "go_version": "1.24.9",
+          "channel": "stable",
+          "packaging": "binary",
+          "min_waf_version": "",
+          "changelog": "",
+          "features": [
+            "User-Agent 空值与超长检测",
+            "关键词边界匹配减少误报",
+            "拦截后直接返回统一 403 页面"
+          ],
+          "force_upgrade": false,
+          "size": 5390015,
+          "sha256": "54c9553b8783bc67d08426f1aeb4e8741fc070da98677425678fda796adf2599",
+          "sig": "",
+          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/useragent-validator-v1.0.0/useragent-validator-1.0.0-go1.24.9.zip"
+        }
+      ],
+      "latest": {
+        "name": "useragent-validator",
+        "version": "1.0.0",
+        "go_version": "1.24.9",
+        "channel": "stable",
+        "packaging": "binary",
+        "min_waf_version": "",
+        "changelog": "",
+        "features": [
+          "User-Agent 空值与超长检测",
+          "关键词边界匹配减少误报",
+          "拦截后直接返回统一 403 页面"
+        ],
+        "force_upgrade": false,
+        "size": 5390015,
+        "sha256": "54c9553b8783bc67d08426f1aeb4e8741fc070da98677425678fda796adf2599",
+        "sig": "",
+        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/useragent-validator-v1.0.0/useragent-validator-1.0.0-go1.24.9.zip"
       }
     }
   ]
