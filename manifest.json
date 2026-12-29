@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "generated_at": 1798537512,
+  "items": [
+    {
+      "name": "filename-validator",
+      "title": "filename-validator",
+      "author": "FoxWaf",
+      "description": "用于在请求进入主 WAF 规则前检查 `multipart/form-data` 上传中的文件名安全性。",
+      "homepage": "",
+      "category": "security",
+      "official": true,
+      "versions": [
+        {
+          "name": "filename-validator",
+          "version": "1.0.0",
+          "go_version": "1.24.9",
+          "channel": "stable",
+          "packaging": "binary",
+          "min_waf_version": "",
+          "changelog": "",
+          "features": [
+            "multipart 文件名危险字符检测",
+            "路径穿越与空字节拦截",
+            "超长文件名与异常 part 数量保护"
+          ],
+          "force_upgrade": false,
+          "size": 5395062,
+          "sha256": "cb1a00571815d84bc95b6c180fd7f322ea3de96a9af46e047d28ed320411a292",
+          "sig": "",
+          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/filename-validator-v1.0.0/filename-validator-1.0.0-go1.24.9.zip"
+        }
+      ],
+      "latest": {
+        "name": "filename-validator",
+        "version": "1.0.0",
+        "go_version": "1.24.9",
+        "channel": "stable",
+        "packaging": "binary",
+        "min_waf_version": "",
+        "changelog": "",
+        "features": [
+          "multipart 文件名危险字符检测",
+          "路径穿越与空字节拦截",
+          "超长文件名与异常 part 数量保护"
+        ],
+        "force_upgrade": false,
+        "size": 5395062,
+        "sha256": "cb1a00571815d84bc95b6c180fd7f322ea3de96a9af46e047d28ed320411a292",
+        "sig": "",
+        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/filename-validator-v1.0.0/filename-validator-1.0.0-go1.24.9.zip"
+      }
+    }
+  ]
+}
