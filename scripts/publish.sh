@@ -5,11 +5,11 @@
 # 例:
 #   bash scripts/publish.sh filename-validator@1.0.0
 #   bash scripts/publish.sh --dry-run filename-validator
-# 流程: 打 zip -> 提交源码/清单 -> 建 tag(<name>-v<version>) 与 Release -> 上传 zip 资产 -> 重算 manifest.json/README -> 推 main
+# 流程: 打 zip -> 提交源码/清单 -> 建 tag(<name>-v<version>) 与 Release -> 上传 zip 资产 -> 重算 manifest.json/README -> 推 plugins
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GH_REPO="${GH_REPO:-foxwaf/foxwaf-plugins}"
+GH_REPO="${GH_REPO:-foxwaf/foxwaf}"
 PLUGIN_BIN_ROOT="${PLUGIN_BIN_ROOT:-/root/foxwaf/plugins}"
 ENV_FILE="${ENV_FILE:-/root/foxwaf/.release.env}"
 WORK_DIR="${WORK_DIR:-/tmp/foxwaf-plugins-dist}"
@@ -35,6 +35,13 @@ GITHUB_TOKEN="${GITHUB_TOKEN:-}"
 if [[ -z "$GITHUB_TOKEN" && -f "$ENV_FILE" ]]; then
     GITHUB_TOKEN="$(grep -E '^[[:space:]]*(export )?GITHUB_TOKEN=' "$ENV_FILE" | sed -E 's/^[[:space:]]*(export )?GITHUB_TOKEN=//; s/["'"'"']//g')"
 fi
+
+# GitCode 镜像仓库（可选：未配置 GITCODE_TOKEN 时跳过同步，不影响 GitHub 发布）
+GITCODE_TOKEN="${GITCODE_TOKEN:-}"
+if [[ -z "$GITCODE_TOKEN" && -f "$ENV_FILE" ]]; then
+    GITCODE_TOKEN="$(grep -E '^[[:space:]]*(export )?GITCODE_TOKEN=' "$ENV_FILE" | sed -E 's/^[[:space:]]*(export )?GITCODE_TOKEN=//; s/["'"'"']//g')"
+fi
+GITCODE_REPO="${GITCODE_REPO:-kabubu/foxwaf}"
 
 api() { # api <method> <url> [curl args...]
     local method="$1" url="$2"; shift 2
@@ -109,7 +116,7 @@ if not desc and os.path.isfile(readme):
     if len(lines) > 1:
         desc = lines[1]
 item["description"] = desc
-gh_repo = os.environ.get("GH_REPO", "foxwaf/foxwaf-plugins")
+gh_repo = os.environ.get("GH_REPO", "foxwaf/foxwaf")
 url = "https://github.com/%s/releases/download/%s-v%s/%s" % (gh_repo, name, ver, asset)
 vr = {
     "name": name, "version": ver, "go_version": gover, "channel": channel or "stable",
@@ -143,17 +150,58 @@ for it in m.get("items") or []:
     latest = it.get("latest") or {}
     ver = latest.get("version", "-")
     url = latest.get("url", "")
-    rel = "https://github.com/foxwaf/foxwaf-plugins/releases/tag/%s-v%s" % (it["name"], ver) if ver != "-" else ""
+    rel = "https://github.com/foxwaf/foxwaf/releases/tag/%s-v%s" % (it["name"], ver) if ver != "-" else ""
     desc = (it.get("description") or "").replace("\n", " ").replace("|", "/")
     lines.append("| %s | %s | %s | %s |" % (it["name"], ver, desc, rel))
 lines += ["", "## 安装", "",
-          "插件市场镜像清单：`https://raw.githubusercontent.com/foxwaf/foxwaf-plugins/main/manifest.json`", "",
+          "插件市场镜像清单：`https://raw.githubusercontent.com/foxwaf/foxwaf/plugins/manifest.json`", "",
           "## 发布新版本", "",
           "```bash",
           "bash scripts/publish.sh <name>@<version>",
           "```", ""]
 open(os.path.join(repo, "README.md"), "w", encoding="utf-8").write("\n".join(lines))
 PY
+}
+
+sync_gitcode_one() { # sync_gitcode_one <name> <ver> <zip_path> <asset>
+    local name="$1" ver="$2" zip_path="$3" asset="$4"
+    [[ -n "$GITCODE_TOKEN" ]] || { log "  [gitcode] 未配置 GITCODE_TOKEN，跳过同步"; return 0; }
+    local tag="${name}-v${ver}"
+    local base="https://api.gitcode.com/api/v5/repos/${GITCODE_REPO}"
+    local rel
+    rel="$(curl -sS -m 60 -H "Authorization: Bearer ${GITCODE_TOKEN}" "${base}/releases/${tag}")"
+    if ! echo "$rel" | grep -q '"tag_name"'; then
+        local body rel_json
+        body="$(python3 -c 'import json,sys;print(json.dumps({"access_token":sys.argv[1],"tag_name":sys.argv[2],"name":sys.argv[3],"body":sys.argv[4],"prerelease":False,"target_commitish":"plugins"},ensure_ascii=False))' "$GITCODE_TOKEN" "$tag" "${name} v${ver}" "插件 ${name} ${ver}")"
+        rel_json="$(curl -sS -m 60 -X POST -H "Authorization: Bearer ${GITCODE_TOKEN}" -H 'Content-Type: application/json' "${base}/releases" -d "$body")"
+        echo "$rel_json" | grep -q '"tag_name"' || err "[gitcode] 创建 Release 失败: $(echo "$rel_json" | head -c 300)"
+        log "  [gitcode] Release 已创建: ${tag}"
+        rel="$rel_json"
+    fi
+    local exists
+    exists="$(echo "$rel" | python3 -c 'import sys,json;print("yes" if any(a.get("name")==sys.argv[1] for a in json.load(sys.stdin).get("assets",[])) else "no")' "$asset" 2>/dev/null || echo no)"
+    if [[ "$exists" == "yes" ]]; then
+        log "  [gitcode] 资产已存在，跳过上传: ${asset}"
+        return 0
+    fi
+    local up
+    up="$(curl -sS -m 60 -G -H "Authorization: Bearer ${GITCODE_TOKEN}" "${base}/releases/${tag}/upload_url" --data-urlencode "access_token=${GITCODE_TOKEN}" --data-urlencode "file_name=${asset}")"
+    local put_res
+    put_res="$(GITCODE_UP_JSON="$up" GITCODE_ZIP="$zip_path" python3 - <<'PY'
+import json, os, urllib.request
+up = json.loads(os.environ["GITCODE_UP_JSON"])
+if not up.get("url"):
+    print("no_url: " + json.dumps(up)[:200]); raise SystemExit(0)
+data = open(os.environ["GITCODE_ZIP"], "rb").read()
+req = urllib.request.Request(up["url"], data=data, method="PUT")
+for k, v in (up.get("headers") or {}).items():
+    req.add_header(k, v)
+with urllib.request.urlopen(req, timeout=300) as r:
+    print(r.status)
+PY
+)"
+    [[ "$put_res" == "200" ]] || err "[gitcode] 上传资产失败: ${put_res}"
+    log "  [gitcode] 资产已上传: ${asset}"
 }
 
 publish_one() { # publish_one <name> <version>
@@ -182,7 +230,7 @@ publish_one() { # publish_one <name> <version>
 
     if [[ "$DRY_RUN" == "1" ]]; then
         log "  [dry-run] 将创建 tag/Release ${tag} 并上传 ${asset}"
-        log "  [dry-run] 将提交 plugins/${name} 与 manifest.json/README.md 并推 main"
+        log "  [dry-run] 将提交 plugins/${name} 与 manifest.json/README.md 并推 plugins"
         return 0
     fi
 
@@ -194,7 +242,7 @@ publish_one() { # publish_one <name> <version>
     rel_id="$(api GET "https://api.github.com/repos/${GH_REPO}/releases/tags/${tag}" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("id") or "")' 2>/dev/null || true)"
     if [[ -z "$rel_id" ]]; then
         local body
-        body="$(python3 -c 'import json,sys;print(json.dumps({"tag_name":sys.argv[1],"name":sys.argv[2],"body":sys.argv[3] or "FoxWAF plugin release","prerelease":False,"target_commitish":"main"},ensure_ascii=False))' "$tag" "${name} v${ver}" "插件 ${name} ${ver}")"
+        body="$(python3 -c 'import json,sys;print(json.dumps({"tag_name":sys.argv[1],"name":sys.argv[2],"body":sys.argv[3] or "FoxWAF plugin release","prerelease":False,"target_commitish":"plugins"},ensure_ascii=False))' "$tag" "${name} v${ver}" "插件 ${name} ${ver}")"
         local rel_json
         rel_json="$(api POST "https://api.github.com/repos/${GH_REPO}/releases" -H 'Content-Type: application/json' -d "$body")"
         rel_id="$(echo "$rel_json" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("id") or "")' 2>/dev/null || true)"
@@ -221,6 +269,9 @@ publish_one() { # publish_one <name> <version>
         [[ "$up_state" == "uploaded" ]] || err "上传资产失败: $(echo "$up" | head -c 300)"
         log "  资产已上传: ${asset}"
     fi
+
+    # 3.5 同步到 GitCode 镜像仓库（未配置 GITCODE_TOKEN 则跳过）
+    sync_gitcode_one "$name" "$ver" "$zip_path" "$asset"
 
     # 4. 重算 manifest.json + README.md（需 GH_REPO 供生成 url）
     export GH_REPO
@@ -258,7 +309,11 @@ else
     git -c user.name='FoxWaf' -c user.email='dev@foxwaf.local' commit -q -m "release: ${ENTRIES[*]}"
     log "已提交: $(git log --oneline -1)"
 fi
-log "推送 main..."
+log "推送 plugins..."
 [[ -n "$GITHUB_TOKEN" ]] || err "GITHUB_TOKEN 未配置，无法推送"
-GIT_TERMINAL_PROMPT=0 git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GH_REPO}.git" main 2>&1 | tail -2
+GIT_TERMINAL_PROMPT=0 git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GH_REPO}.git" plugins 2>&1 | tail -2
+if [[ -n "$GITCODE_TOKEN" ]]; then
+    log "推送 GitCode 镜像 plugins..."
+    GIT_TERMINAL_PROMPT=0 git push "https://kabubu:${GITCODE_TOKEN}@gitcode.com/${GITCODE_REPO}.git" plugins 2>&1 | tail -2
+fi
 log "完成"

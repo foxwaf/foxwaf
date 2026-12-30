@@ -29,7 +29,7 @@
           "size": 5408401,
           "sha256": "106531ea145851b55e0a2407dc0bd269c50807e2edcf9e5bad65133f56e6f269",
           "sig": "",
-          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/ai-shield-v1.0.0/ai-shield-1.0.0-go1.24.9.zip"
+          "url": "https://github.com/foxwaf/foxwaf/releases/download/ai-shield-v1.0.0/ai-shield-1.0.0-go1.24.9.zip"
         }
       ],
       "latest": {
@@ -50,7 +50,7 @@
         "size": 5408401,
         "sha256": "106531ea145851b55e0a2407dc0bd269c50807e2edcf9e5bad65133f56e6f269",
         "sig": "",
-        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/ai-shield-v1.0.0/ai-shield-1.0.0-go1.24.9.zip"
+        "url": "https://github.com/foxwaf/foxwaf/releases/download/ai-shield-v1.0.0/ai-shield-1.0.0-go1.24.9.zip"
       }
     },
     {
@@ -80,7 +80,7 @@
           "size": 5403482,
           "sha256": "743b16efaac8477e1af3f45eda862af0678fbb0dc6aa04f18dd9baf31e034560",
           "sig": "",
-          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/auth-guard-v1.0.0/auth-guard-1.0.0-go1.24.9.zip"
+          "url": "https://github.com/foxwaf/foxwaf/releases/download/auth-guard-v1.0.0/auth-guard-1.0.0-go1.24.9.zip"
         }
       ],
       "latest": {
@@ -101,7 +101,7 @@
         "size": 5403482,
         "sha256": "743b16efaac8477e1af3f45eda862af0678fbb0dc6aa04f18dd9baf31e034560",
         "sig": "",
-        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/auth-guard-v1.0.0/auth-guard-1.0.0-go1.24.9.zip"
+        "url": "https://github.com/foxwaf/foxwaf/releases/download/auth-guard-v1.0.0/auth-guard-1.0.0-go1.24.9.zip"
       }
     },
     {
@@ -130,7 +130,7 @@
           "size": 5410824,
           "sha256": "1900574b5658ac179addeda6d7ab3512e390678c8eb8b20cae5b0a39dcf9ffc2",
           "sig": "",
-          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/cloud-ssrf-v1.0.0/cloud-ssrf-1.0.0-go1.24.9.zip"
+          "url": "https://github.com/foxwaf/foxwaf/releases/download/cloud-ssrf-v1.0.0/cloud-ssrf-1.0.0-go1.24.9.zip"
         }
       ],
       "latest": {
@@ -150,7 +150,7 @@
         "size": 5410824,
         "sha256": "1900574b5658ac179addeda6d7ab3512e390678c8eb8b20cae5b0a39dcf9ffc2",
         "sig": "",
-        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/cloud-ssrf-v1.0.0/cloud-ssrf-1.0.0-go1.24.9.zip"
+        "url": "https://github.com/foxwaf/foxwaf/releases/download/cloud-ssrf-v1.0.0/cloud-ssrf-1.0.0-go1.24.9.zip"
       }
     },
     {
@@ -179,7 +179,7 @@
           "size": 5395062,
           "sha256": "cb1a00571815d84bc95b6c180fd7f322ea3de96a9af46e047d28ed320411a292",
           "sig": "",
-          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/filename-validator-v1.0.0/filename-validator-1.0.0-go1.24.9.zip"
+          "url": "https://github.com/foxwaf/foxwaf/releases/download/filename-validator-v1.0.0/filename-validator-1.0.0-go1.24.9.zip"
         }
       ],
       "latest": {
@@ -199,7 +199,7 @@
         "size": 5395062,
         "sha256": "cb1a00571815d84bc95b6c180fd7f322ea3de96a9af46e047d28ed320411a292",
         "sig": "",
-        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/filename-validator-v1.0.0/filename-validator-1.0.0-go1.24.9.zip"
+        "url": "https://github.com/foxwaf/foxwaf/releases/download/filename-validator-v1.0.0/filename-validator-1.0.0-go1.24.9.zip"
       }
     },
     {
@@ -230,7 +230,7 @@
           "size": 5599371,
           "sha256": "afeb26f232eb6e9b3a7551c83d60f458b03933044273c5a9fe5965fab7365474",
           "sig": "",
-          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/graphql-guard-v1.0.0/graphql-guard-1.0.0-go1.24.9.zip"
+          "url": "https://github.com/foxwaf/foxwaf/releases/download/graphql-guard-v1.0.0/graphql-guard-1.0.0-go1.24.9.zip"
         }
       ],
       "latest": {
@@ -252,7 +252,7 @@
         "size": 5599371,
         "sha256": "afeb26f232eb6e9b3a7551c83d60f458b03933044273c5a9fe5965fab7365474",
         "sig": "",
-        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/graphql-guard-v1.0.0/graphql-guard-1.0.0-go1.24.9.zip"
+        "url": "https://github.com/foxwaf/foxwaf/releases/download/graphql-guard-v1.0.0/graphql-guard-1.0.0-go1.24.9.zip"
       }
     },
     {
@@ -283,7 +283,7 @@
           "size": 5404520,
           "sha256": "ce0074b87cd1ba2a3d71e78859d0c7c6789ca99bc23a36eec00bf4e76ef94197",
           "sig": "",
-          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/scan-guard-v1.0.0/scan-guard-1.0.0-go1.24.9.zip"
+          "url": "https://github.com/foxwaf/foxwaf/releases/download/scan-guard-v1.0.0/scan-guard-1.0.0-go1.24.9.zip"
         }
       ],
       "latest": {
@@ -305,7 +305,7 @@
         "size": 5404520,
         "sha256": "ce0074b87cd1ba2a3d71e78859d0c7c6789ca99bc23a36eec00bf4e76ef94197",
         "sig": "",
-        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/scan-guard-v1.0.0/scan-guard-1.0.0-go1.24.9.zip"
+        "url": "https://github.com/foxwaf/foxwaf/releases/download/scan-guard-v1.0.0/scan-guard-1.0.0-go1.24.9.zip"
       }
     },
     {
@@ -335,7 +335,7 @@
           "size": 5401260,
           "sha256": "dcaf8ff1dc984ebc367b7bb1d5c45239966ff372590415294c8361c2eb989e99",
           "sig": "",
-          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/smuggler-guard-v1.0.0/smuggler-guard-1.0.0-go1.24.9.zip"
+          "url": "https://github.com/foxwaf/foxwaf/releases/download/smuggler-guard-v1.0.0/smuggler-guard-1.0.0-go1.24.9.zip"
         }
       ],
       "latest": {
@@ -356,7 +356,7 @@
         "size": 5401260,
         "sha256": "dcaf8ff1dc984ebc367b7bb1d5c45239966ff372590415294c8361c2eb989e99",
         "sig": "",
-        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/smuggler-guard-v1.0.0/smuggler-guard-1.0.0-go1.24.9.zip"
+        "url": "https://github.com/foxwaf/foxwaf/releases/download/smuggler-guard-v1.0.0/smuggler-guard-1.0.0-go1.24.9.zip"
       }
     },
     {
@@ -386,7 +386,7 @@
           "size": 5401412,
           "sha256": "1fadb65d2382b9e0790ac73d9c9482a490a01841f298b561f50fd5f35651f3b6",
           "sig": "",
-          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/tool-fingerprint-v1.0.0/tool-fingerprint-1.0.0-go1.24.9.zip"
+          "url": "https://github.com/foxwaf/foxwaf/releases/download/tool-fingerprint-v1.0.0/tool-fingerprint-1.0.0-go1.24.9.zip"
         }
       ],
       "latest": {
@@ -407,7 +407,7 @@
         "size": 5401412,
         "sha256": "1fadb65d2382b9e0790ac73d9c9482a490a01841f298b561f50fd5f35651f3b6",
         "sig": "",
-        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/tool-fingerprint-v1.0.0/tool-fingerprint-1.0.0-go1.24.9.zip"
+        "url": "https://github.com/foxwaf/foxwaf/releases/download/tool-fingerprint-v1.0.0/tool-fingerprint-1.0.0-go1.24.9.zip"
       }
     },
     {
@@ -436,7 +436,7 @@
           "size": 5390015,
           "sha256": "54c9553b8783bc67d08426f1aeb4e8741fc070da98677425678fda796adf2599",
           "sig": "",
-          "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/useragent-validator-v1.0.0/useragent-validator-1.0.0-go1.24.9.zip"
+          "url": "https://github.com/foxwaf/foxwaf/releases/download/useragent-validator-v1.0.0/useragent-validator-1.0.0-go1.24.9.zip"
         }
       ],
       "latest": {
@@ -456,7 +456,7 @@
         "size": 5390015,
         "sha256": "54c9553b8783bc67d08426f1aeb4e8741fc070da98677425678fda796adf2599",
         "sig": "",
-        "url": "https://github.com/foxwaf/foxwaf-plugins/releases/download/useragent-validator-v1.0.0/useragent-validator-1.0.0-go1.24.9.zip"
+        "url": "https://github.com/foxwaf/foxwaf/releases/download/useragent-validator-v1.0.0/useragent-validator-1.0.0-go1.24.9.zip"
       }
     }
   ]
